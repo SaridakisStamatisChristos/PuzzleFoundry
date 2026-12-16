@@ -40,3 +40,7 @@
 
 ## Incremental SAT campaign (CI pending)
 - Added append-only first-UIP CDCL reference backend, nonchronological backtracking, retained RUP learning, independent proof validation, exhaustive 3-variable full-clause differential tests and incremental brute-force comparisons. Existing production proof path remains DPLL pending qualification. Watched literals, retractable assumptions, restarts and performance work remain.
+
+## Extensional rules and additional variants (CI pending)
+- Bounded allowed-tuple tables in DSL, exact domain propagation, CNF compilation and normalized rule keys. Enables arrow sums, mixed arithmetic cages and local exclusion constraints.
+- Added arrow (4x4), cage-arithmetic (4x4), rectangular cross-sum (4x4 with domain 1..9) and one-star-per-row/column placement (5x5). These are initial rule-defined clue-assisted variants, not full conventional Kakuro or region-based Star Battle layouts. All currently use custom JSON proof/trace output.

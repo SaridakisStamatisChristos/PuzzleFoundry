@@ -50,6 +50,19 @@ pub fn finite(m:&Model,givens:&[u8])->Result<Cnf,String>{
                 }
             }
             Rule::Less{left,right}=>for a in 1..=n{for b in 1..=a{f.add(vec![-digit(*left,a,n),-digit(*right,b,n)])?;}},
+            Rule::Table{cells,tuples}=>{
+                let mut selectors=Vec::new();
+                for t in tuples{
+                    let a=f.fresh()?;selectors.push(a);
+                    for (&i,&v) in cells.iter().zip(t){f.add(vec![-a,digit(i,v,n)])?;}
+                }
+                f.add(selectors.clone())?;
+                for (j,&i) in cells.iter().enumerate(){for v in 1..=n{
+                    let mut c=vec![-digit(i,v,n)];
+                    c.extend(tuples.iter().zip(&selectors).filter(|(t,_)|t[j]==v).map(|(_,&a)|a));
+                    f.add(c)?;
+                }}
+            }
             Rule::Sum{cells,target}=>{
                 // Forced start and deterministic transition imply the unique actual prefix sum.
                 // Extra auxiliary states cannot relax constraints. Block only primary variables.
@@ -246,6 +259,17 @@ mod tests{
         let p=prove_blocked(&f,vec![1,2]).unwrap();verify_unique(&f,&p).unwrap();
         let m=rules::parse("domain 3 2\nsum 3 0 1").unwrap();
         assert!(prove_blocked(&finite_block(&m,&[0,0],&[1,2]).unwrap(),vec![1,2]).is_err());
+    }
+    #[test]fn table_exhaustive(){
+        let m=rules::parse("domain 3 3\ntable 0 1 2 : 1,1,2 1,2,3 2,1,3").unwrap();
+        for a in 1..=3{for b in 1..=3{for c in 1..=3{
+            let v=[a,b,c];
+            let f=finite(&m,&v).unwrap();
+            let expected=m.accepts(&v);
+            assert_eq!(matches!(solve(&f).unwrap(),Outcome::Sat(_)),expected);
+            assert_eq!(crate::count(&m,&v,2).unwrap().count==1,expected);
+            assert_eq!(matches!(cdcl::Session::new(&f).solve().unwrap(),Outcome::Sat(_)),expected);
+        }}}
     }
     #[test]fn picture_proof(){
         let p=crate::picture::Picture::from_cells(2,2,&[1,1,1,0]).unwrap();

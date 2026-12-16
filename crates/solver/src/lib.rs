@@ -44,6 +44,16 @@ pub fn propagate(m:&Model,d:&mut[u32])->bool {
                         d[i]=keep;
                     }
                 }
+                Rule::Table{cells,tuples}=>{
+                    let mut supported=vec![0u32;cells.len()];
+                    for t in tuples{
+                        if cells.iter().zip(t).all(|(&i,&v)|d[i]&(1u32<<(v-1))!=0){
+                            for (s,&v) in supported.iter_mut().zip(t){*s|=1u32<<(v-1);}
+                        }
+                    }
+                    if supported.contains(&0){return false;}
+                    for (&i,&s) in cells.iter().zip(&supported){d[i]&=s;}
+                }
                 Rule::Less{left,right}=>{
                     if d[*left]==0 || d[*right]==0{return false;}
                     let upper=high(d[*right]); let lower=low(d[*left]);

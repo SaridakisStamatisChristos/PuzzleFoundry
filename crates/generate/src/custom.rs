@@ -77,17 +77,83 @@ pub fn generate(model:Model,width:usize,height:usize,name:&str,seed:u64,min_clue
     let mut rng=Rng::new(seed);let solution=random_solution(&model,&mut rng)?;
     from_solution(name,width,height,model,solution,seed,min_clues,&mut rng)
 }
-/// Four rule-driven initial variants. Small grids are intentionally bounded;
+fn latin(n:usize)->Result<Model,String>{
+    let mut rules=vec![];
+    for i in 0..n{
+        rules.push(Rule::AllDifferent((0..n).map(|j|i*n+j).collect()));
+        rules.push(Rule::AllDifferent((0..n).map(|j|j*n+i).collect()));
+    }
+    Ok(Model{order:if n==4{4}else{n as u8},cells:n*n,rules})
+}
+fn neighbors(i:usize,n:usize,diagonal:bool)->Vec<usize>{
+    let (r,c)=(i/n,i%n);
+    (0..n*n).filter(|&j|{
+        let dr=r.abs_diff(j/n);let dc=c.abs_diff(j%n);
+        j!=i&&if diagonal{dr<=1&&dc<=1}else{dr+dc==1}
+    }).collect()
+}
+fn star_model()->Result<Model,String>{
+    let n=5;let mut rules=vec![];
+    // 1=empty, 2=star, so one star in a line is sum n+1.
+    for i in 0..n{
+        rules.push(Rule::Sum{cells:(0..n).map(|j|i*n+j).collect(),target:(n+1)as u32});
+        rules.push(Rule::Sum{cells:(0..n).map(|j|j*n+i).collect(),target:(n+1)as u32});
+    }
+    for i in 0..n*n{for j in neighbors(i,n,true){if j>i{
+        rules.push(Rule::Table{cells:vec![i,j],tuples:vec![vec![1,1],vec![1,2],vec![2,1]]});
+    }}}
+    Ok(Model{order:2,cells:n*n,rules})
+}
+/// Rule-driven initial variants. Small grids are intentionally bounded;
 /// the generic block/region model constructors also support larger grids.
 pub fn preset(name:&str,seed:u64)->Result<CustomEntry,String>{
     let mut rng=Rng::new(seed);
     let mut m=match name{
         "diagonal"=>block_model(2,true)?,
-        "thermometer"|"killer"=>block_model(2,false)?,
+        "thermometer"|"killer"|"arrow"=>block_model(2,false)?,
+        "cage-arithmetic"=>latin(4)?,
+        "cross-sum"=>{let mut m=latin(4)?;m.order=9;m},
+        "star-placement"=>star_model()?,
         "jigsaw"=>jigsaw_model(4,&[0,1,1,1,0,0,0,1,2,2,3,3,2,2,3,3])?,
-        _=>return Err("unknown variant: diagonal, thermometer, killer, jigsaw".into()),
+        _=>return Err("unknown variant".into()),
     };
     let solution=random_solution(&m,&mut rng)?;
+    if name=="arrow"{
+        let mut paths=Vec::new();
+        for head in 0..16{
+            let near=neighbors(head,4,false);
+            for (j,&a) in near.iter().enumerate(){for &b in &near[j+1..]{
+                if solution[head]==solution[a]+solution[b]{paths.push(vec![head,a,b]);}
+            }}
+        }
+        rng.shuffle(&mut paths);
+        if paths.is_empty(){return Err("sample lacks arithmetic arrow".into());}
+        let mut tuples=vec![];
+        for a in 1..=4u8{for b in 1..=4u8{if a+b<=4{tuples.push(vec![a+b,a,b]);}}}
+        for cells in paths.into_iter().take(4){m.rules.push(Rule::Table{cells,tuples:tuples.clone()});}
+    }
+    if name=="cross-sum"{
+        for i in 0..4{
+            for cells in [(0..4).map(|j|4*i+j).collect::<Vec<_>>(),(0..4).map(|j|4*j+i).collect::<Vec<_>>() ]{
+                let target=cells.iter().map(|&i|solution[i]as u32).sum();
+                m.rules.push(Rule::Sum{cells,target});
+            }
+        }
+    }
+    if name=="cage-arithmetic"{
+        for r in 0..4{for c in [0,2]{
+            let a=r*4+c;let b=a+1;let x=solution[a];let y=solution[b];
+            let mode=rng.next_u64()%4;
+            let eval=|p:u8,q:u8|->u32{match mode{0=>p as u32+q as u32,1=>p as u32*q as u32,2=>p.abs_diff(q)as u32,_=>{let hi=p.max(q);let lo=p.min(q);if hi%lo==0{(hi/lo)as u32}else{0}}}};
+            let target=eval(x,y);
+            let mode_valid=if target==0{false}else{true};
+            let mut tuples=vec![];
+            for p in 1..=4{for q in 1..=4{
+                if (mode_valid&&eval(p,q)==target)||(!mode_valid&&p as u32*q as u32==x as u32*y as u32){tuples.push(vec![p,q]);}
+            }}
+            m.rules.push(Rule::Table{cells:vec![a,b],tuples});
+        }}
+    }
     if name=="thermometer"{
         let mut edges=Vec::new();
         for i in 0..16{
@@ -107,13 +173,14 @@ pub fn preset(name:&str,seed:u64)->Result<CustomEntry,String>{
             m.rules.push(Rule::Sum{cells:vec![a,b],target:solution[a]as u32+solution[b]as u32});
         }}
     }
-    from_solution(name,4,4,m,solution,seed,2,&mut rng)
+    let side=if name=="star-placement"{5}else{4};
+    from_solution(name,side,side,m,solution,seed,2,&mut rng)
 }
 #[cfg(test)]
 mod tests{
     use super::*;
     #[test]fn presets(){
-        for name in ["diagonal","thermometer","killer","jigsaw"]{
+        for name in ["diagonal","thermometer","killer","jigsaw","arrow","cage-arithmetic","cross-sum","star-placement"]{
             let e=preset(name,7).unwrap_or_else(|e|panic!("{name}: {e}"));e.puzzle.verify(&e.proof).unwrap();
             assert!(!e.trace.is_empty());assert!(e.puzzle.model.accepts(&e.proof.solution));
         }

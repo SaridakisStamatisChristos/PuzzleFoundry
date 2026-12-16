@@ -52,3 +52,5 @@ cargo run -p puzzlefoundry -- verify-custom custom.json
 Presets: `diagonal`, `thermometer`, `killer`, `jigsaw` (4x4). The JSON path includes a checked RUP proof and rule-indexed deduction trace. Custom variants are not yet integrated with the built-in publishing formats.
 
 ZIP packs and local feed records now embed checked uniqueness proofs; book interiors also require proof success before output. Verify a published JSON with `cargo run -p puzzlefoundry -- check-published FILE`. Raw generation remains a draft stage.
+
+Allowed-tuple DSL syntax: `table 0 1 2 : 1,1,2 1,2,3 2,1,3`. Additional initial presets: `arrow`, `cage-arithmetic`, `cross-sum`, `star-placement`. These clue-assisted models are not yet full conventional puzzle layouts.

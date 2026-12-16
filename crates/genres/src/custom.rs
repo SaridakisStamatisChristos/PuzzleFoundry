@@ -35,6 +35,12 @@ impl CustomPuzzle{
                 Rule::AllDifferent(ids)=>{let mut ids=ids.clone();ids.sort_unstable();format!("A{ids:?}")},
                 Rule::Sum{cells,target}=>{let mut ids=cells.clone();ids.sort_unstable();format!("S{target}:{ids:?}")},
                 Rule::Less{left,right}=>format!("L{left}:{right}"),
+                Rule::Table{cells,tuples}=>{
+                    let mut order:Vec<_>=(0..cells.len()).collect();order.sort_by_key(|&j|cells[j]);
+                    let ids:Vec<_>=order.iter().map(|&j|cells[j]).collect();
+                    let mut rows:Vec<Vec<u8>>=tuples.iter().map(|t|order.iter().map(|&j|t[j]).collect()).collect();
+                    rows.sort();rows.dedup();format!("T{ids:?}:{rows:?}")
+                },
             };rules.push(s);
         }
         rules.sort();rules.dedup();
