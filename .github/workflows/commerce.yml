@@ -1,0 +1,22 @@
+name: Commerce test qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/foundry-core]
+    paths:
+      - 'commerce/**'
+      - 'crates/feed/**'
+      - 'crates/cli/**'
+      - '.github/workflows/commerce.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 -m unittest discover -s commerce -p 'test_*.py'
+      - run: rustup toolchain install 1.85.0 --profile minimal
+      - run: cargo +1.85.0 build --release -p puzzlefoundry
+      - run: python3 commerce/smoke.py target/release/puzzlefoundry

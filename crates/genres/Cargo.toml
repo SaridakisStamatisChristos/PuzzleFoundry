@@ -1,0 +1,8 @@
+[package]
+name = "genres"
+version.workspace = true
+edition.workspace = true
+[dependencies]
+rules.workspace = true
+solver.workspace = true
+serde.workspace = true

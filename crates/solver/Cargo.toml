@@ -1,0 +1,7 @@
+[package]
+name = "solver"
+version.workspace = true
+edition.workspace = true
+[dependencies]
+rules.workspace = true
+serde.workspace = true

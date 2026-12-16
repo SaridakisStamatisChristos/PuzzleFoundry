@@ -1,0 +1,8 @@
+[package]
+name = "books"
+version.workspace = true
+edition.workspace = true
+[dependencies]
+genres.workspace = true
+grade.workspace = true
+render.workspace = true

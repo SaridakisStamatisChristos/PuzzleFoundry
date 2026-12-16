@@ -1,0 +1,47 @@
+name: Release candidate qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/foundry-core]
+    paths:
+      - '.github/workflows/release-qualification.yml'
+      - 'browser-tests/**'
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.85.0 --profile minimal
+      - run: cargo +1.85.0 test --workspace --all-targets
+      - run: cargo +1.85.0 build --release -p puzzlefoundry
+      - run: node player/test.mjs
+      - run: node site/test.mjs
+      - run: python3 -m unittest discover -s commerce -p 'test_*.py'
+      - run: python3 -m unittest discover -s calibrate -p 'test_*.py'
+      - run: python3 commerce/smoke.py target/release/puzzlefoundry
+      - run: python3 scripts/qualify_catalogue.py target/release/puzzlefoundry catalogue --count 3 --seed 7
+      - run: python3 scripts/build_public_site.py target/release/puzzlefoundry public-edition
+      - run: python3 scripts/test_public_site.py public-edition
+      - run: python3 browser-tests/prepare.py target/release/puzzlefoundry public-edition browser-fixtures
+      - run: npm install --prefix browser-tests --ignore-scripts --no-package-lock
+      - run: cd browser-tests && npx --no-install playwright install --with-deps chromium
+      - run: node browser-tests/smoke.mjs public-edition browser-fixtures browser-evidence
+      - run: python3 calibrate/calibrate.py index target/release/puzzlefoundry browser-fixtures reference.json
+      - run: mkdir timing-fixtures && cp browser-evidence/*-timing-fixture.json timing-fixtures/ && python3 calibrate/calibrate.py fit reference.json timing-fixtures calibration-fixture.json --provenance fixture
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-evidence
+          path: |
+            catalogue/catalogue-summary.json
+            browser-evidence/
+            calibration-fixture.json
+          if-no-files-found: warn
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-public-edition
+          path: public-edition/
+          if-no-files-found: error

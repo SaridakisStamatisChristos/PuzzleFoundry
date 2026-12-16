@@ -1,0 +1,97 @@
+name: Foundry CI
+on:
+  push:
+  pull_request:
+concurrency:
+  group: foundry-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.85.0 --profile minimal
+      - run: cargo +1.85.0 test --workspace --all-targets
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate number 42 2 2 sample-number
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate picture 42 2 2 sample-picture
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify sample-number/00001.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify sample-picture/00001.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- book sample-number "Number puzzles" 6x9 book.pdf
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pack sample-picture picture.zip
+      - run: cargo +1.85.0 run -p puzzlefoundry -- feed deliveries customer-a 2026-12-16 sample-number/00001.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- prove sample-number/00001.json number-proof.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- check-proof sample-number/00001.json number-proof.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- prove sample-picture/00001.json picture-proof.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- check-proof sample-picture/00001.json picture-proof.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant diagonal 7 diagonal.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom diagonal.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-custom examples/ordered-cage.rules 2 1 7 0 custom.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom custom.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- check-published deliveries/customer-a--2026-12-16/puzzle.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant star-placement 7 star.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom star.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant-batch arrow 42 2 variant-pack
+      - run: cargo +1.85.0 run -p puzzlefoundry -- render-custom variant-pack/00001.json variant.svg
+      - run: cargo +1.85.0 run -p puzzlefoundry -- book-custom variant-pack "Arrow puzzles" 6x9 variants.pdf
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pack-custom variant-pack variants.zip
+      - run: cargo +1.85.0 run -p puzzlefoundry -- prove-cdcl sample-number/00001.json number-cdcl.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- check-proof sample-number/00001.json number-cdcl.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- prove-cdcl sample-picture/00001.json picture-cdcl.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- check-proof sample-picture/00001.json picture-cdcl.json
+      - run: node player/test.mjs
+      - run: node --check player/player.mjs
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant jigsaw-9 7 jigsaw-large.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom jigsaw-large.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- render-custom jigsaw-large.json jigsaw-large.svg
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom jigsaw-large.json jigsaw-large.pdf
+      - run: cargo +1.85.0 run -p puzzlefoundry -- qualify number 2026 2 2 qualification-smoke
+      - run: python3 scripts/test_aggregate_qualification.py
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant knight-path 7 knight-path.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom knight-path.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- render-custom knight-path.json knight-path.svg
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant ships-4 7 ships.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom ships.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant bridges-8 7 bridges.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom bridges.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom knight-path.json knight-path.pdf
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant kakuro-4 7 kakuro.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- render-custom kakuro.json kakuro.svg
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom kakuro.json kakuro.pdf
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant star-battle-5 7 star-battle.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- render-custom star-battle.json star-battle.svg
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom star-battle.json star-battle.pdf
+      - run: node scripts/verify_player_record.mjs kakuro.json
+      - run: node scripts/verify_player_record.mjs star-battle.json
+      - run: node scripts/verify_player_record.mjs knight-path.json
+      - name: Schedule and replay mixed daily deliveries
+        shell: bash
+        run: |
+          cargo +1.85.0 build -p puzzlefoundry
+          exe=target/debug/puzzlefoundry
+          if [ "$RUNNER_OS" = Windows ]; then exe="$exe.exe"; fi
+          python3 scripts/daily_feed.py "$exe" scheduled-deliveries examples/feed-customers.json --date 2026-12-16
+          python3 scripts/daily_feed.py "$exe" scheduled-deliveries examples/feed-customers.json --date 2026-12-16
+      - run: node site/test.mjs
+      - run: node --check site/site.mjs
+      - run: python3 -m unittest discover -s calibrate -p "test_*.py"
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant kakuro-7 7 kakuro-large.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant star-battle-8 7 star-large.json
+      - run: node scripts/verify_player_record.mjs kakuro-large.json
+      - run: node scripts/verify_player_record.mjs star-large.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom kakuro-large.json kakuro-large.pdf
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom star-large.json star-large.pdf
+      - run: cargo +1.85.0 run -p puzzlefoundry -- render-custom ships.json ships.svg
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom ships.json ships.pdf
+      - run: cargo +1.85.0 run -p puzzlefoundry -- render-custom bridges.json bridges.svg
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom bridges.json bridges.pdf
+      - run: node scripts/verify_player_record.mjs ships.json
+      - run: node scripts/verify_player_record.mjs bridges.json
+      - name: Validate archive and PDF structure
+        shell: bash
+        run: python3 -c "import zipfile; z=zipfile.ZipFile('picture.zip'); assert z.testzip() is None and len(z.namelist()) == 10; import json; assert 'proof' in json.loads(z.read('00001.json')); assert open('book.pdf','rb').read().startswith(b'%PDF-1.4')"
