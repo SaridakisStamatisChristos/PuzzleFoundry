@@ -49,12 +49,33 @@ pub fn svg(p:&CustomPuzzle,proof:&UniqueProof,solution:bool)->Result<String,Stri
     for r in 0..p.height{
         let _=write!(s,"<text x=\"35\" y=\"{}\" font-size=\"12\" text-anchor=\"end\">R{}</text>",y0+r*step+step/2+4,r+1);
         for c in 0..p.width{
-            let i=r*p.width+c;let x=x0+c*step;let y=y0+r*step;
+            let x=x0+c*step;let y=y0+r*step;
             let _=write!(s,"<rect x=\"{x}\" y=\"{y}\" width=\"{step}\" height=\"{step}\" fill=\"white\" stroke=\"black\"/>");
-            let v=if solution{proof.solution[i]}else{p.givens[i]};
-            if v!=0{let _=write!(s,"<text x=\"{}\" y=\"{}\" font-size=\"19\" text-anchor=\"middle\">{v}</text>",x+step/2,y+step/2+6);}
         }
     }
+    if !solution{
+        use crate::notation::Mark;
+        let pos=|(x,y):(f64,f64)|(x0 as f64+x*step as f64,y0 as f64+y*step as f64);
+        for mark in crate::notation::marks(p){
+            match mark{
+                Mark::Line{a,b,width,gray,dashed}=>{
+                    let (x,y)=pos(a);let (xx,yy)=pos(b);let shade=(gray*255.0)as u8;
+                    let dash=if dashed{" stroke-dasharray=\"2 2\""}else{""};
+                    let _=write!(s,"<path d=\"M{x:.2} {y:.2} L{xx:.2} {yy:.2}\" fill=\"none\" stroke=\"rgb({shade},{shade},{shade})\" stroke-width=\"{:.2}\"{dash}/>",width*step as f64);
+                }
+                Mark::Circle{center,radius,width,gray}=>{
+                    let (x,y)=pos(center);let shade=(gray*255.0)as u8;
+                    let _=write!(s,"<circle cx=\"{x:.2}\" cy=\"{y:.2}\" r=\"{:.2}\" fill=\"none\" stroke=\"rgb({shade},{shade},{shade})\" stroke-width=\"{:.2}\"/>",radius*step as f64,width*step as f64);
+                }
+                Mark::Label{at,text}=>{let(x,y)=pos(at);let _=write!(s,"<text x=\"{x:.2}\" y=\"{y:.2}\" font-size=\"9\">{}</text>",xml(&text));}
+            }
+        }
+    }
+    for r in 0..p.height{for c in 0..p.width{
+        let i=r*p.width+c;let x=x0+c*step;let y=y0+r*step;
+        let v=if solution{proof.solution[i]}else{p.givens[i]};
+        if v!=0{let _=write!(s,"<text x=\"{}\" y=\"{}\" font-size=\"19\" text-anchor=\"middle\">{v}</text>",x+step/2,y+step/2+6);}
+    }}
     for (i,line) in lines.iter().enumerate(){let _=write!(s,"<text x=\"20\" y=\"{}\" font-size=\"12\">{}</text>",y0+p.height*step+27+i*16,xml(line));}
     s.push_str("</g></svg>");Ok(s)
 }

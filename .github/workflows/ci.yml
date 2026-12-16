@@ -48,6 +48,8 @@ jobs:
       - run: node --check player/player.mjs
       - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant jigsaw-9 7 jigsaw-large.json
       - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom jigsaw-large.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- render-custom jigsaw-large.json jigsaw-large.svg
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom jigsaw-large.json jigsaw-large.pdf
       - name: Validate archive and PDF structure
         shell: bash
         run: python3 -c "import zipfile; z=zipfile.ZipFile('picture.zip'); assert z.testzip() is None and len(z.namelist()) == 10; import json; assert 'proof' in json.loads(z.read('00001.json')); assert open('book.pdf','rb').read().startswith(b'%PDF-1.4')"

@@ -60,3 +60,6 @@
 ## Full-size variants and CDCL promotion (CI pending)
 - Previous checkpoint fa153579 passed all three platforms (run 49788207508). Promote watched CDCL to publication proof generation; independent RUP checking unchanged, reference DPLL remains available.
 - Added five 9x9 number variants (diagonal, thermometer, killer, arrow, jigsaw), 6x6 cage arithmetic and rectangular cross-sum, 8x8 star placement. Preserve smaller presets. Larger variants retain digit givens and sound deduction gates; cross-sum/star formats remain simplified rather than conventional blocked/region formats. Full-size batch throughput and advanced difficulty qualification not yet established.
+
+## Graphical notation (CI pending)
+- Shared SVG/PDF vector overlays for connected region partitions, diagonals, sum cages, recognized two-cell arithmetic cages, nonoverlapping thermometers and path arrows. Overlays derive from actual constraints, not solely genre names; unsupported/overlapping patterns retain complete explicit rule sheets. Native blocked cross-sum and star-symbol/region presentation still missing. No external print acceptance claim.

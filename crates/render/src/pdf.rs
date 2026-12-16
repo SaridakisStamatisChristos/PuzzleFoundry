@@ -107,12 +107,32 @@ pub fn custom_pages(p:&genres::custom::CustomPuzzle,proof:&solver::sat::UniquePr
     for r in 0..p.height{
         label(&mut s,x0-24.0,y0-(r as f64+0.65)*step,8.0,&format!("R{}",r+1));
         for c in 0..p.width{
-            let i=r*p.width+c;let x=x0+c as f64*step;let y=y0-(r+1)as f64*step;
+            let x=x0+c as f64*step;let y=y0-(r+1)as f64*step;
             let _=writeln!(s,"{x:.2} {y:.2} {step:.2} {step:.2} re S");
-            let v=if solution{proof.solution[i]}else{p.givens[i]};
-            if v!=0{label(&mut s,x+step*0.25,y+step*0.25,step*0.46,&v.to_string());}
         }
     }
+    if !solution{
+        use crate::notation::Mark;
+        let pos=|(x,y):(f64,f64)|(x0+x*step,y0-y*step);
+        for mark in crate::notation::marks(p){
+            match mark{
+                Mark::Line{a,b,width,gray,dashed}=>{
+                    let(x,y)=pos(a);let(xx,yy)=pos(b);let dash=if dashed{"[2 2] 0 d"}else{"[] 0 d"};
+                    let _=writeln!(s,"q {gray:.2} G {:.2} w {dash} {x:.2} {y:.2} m {xx:.2} {yy:.2} l S Q",width*step);
+                }
+                Mark::Circle{center,radius,width,gray}=>{
+                    let(x,y)=pos(center);let r=radius*step;let k=r*0.5522847498;
+                    let _=writeln!(s,"q {gray:.2} G {:.2} w {:.2} {y:.2} m {:.2} {:.2} {:.2} {:.2} {x:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {y:.2} c {:.2} {:.2} {:.2} {:.2} {x:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {y:.2} c S Q",width*step,x+r,x+r,y+k,x+k,y+r,y+r,x-k,y+r,x-r,y+k,x-r,x-r,y-k,x-k,y-r,y-r,x+k,y-r,x+r,y-k,x+r);
+                }
+                Mark::Label{at,text}=>{let(x,y)=pos(at);label(&mut s,x,y,step*0.23,&text);}
+            }
+        }
+    }
+    for r in 0..p.height{for c in 0..p.width{
+        let i=r*p.width+c;let x=x0+c as f64*step;let y=y0-(r+1)as f64*step;
+        let v=if solution{proof.solution[i]}else{p.givens[i]};
+        if v!=0{label(&mut s,x+step*0.25,y+step*0.25,step*0.46,&v.to_string());}
+    }}
     let mut pages=vec![s];
     if !solution{
         // Conservative character width and fixed line spacing; every rule is
