@@ -20,6 +20,10 @@ impl Puzzle{
         let formula=self.blocked(&solution)?;
         solver::sat::prove_blocked(&formula,solution)
     }
+    pub fn prove_cdcl(&self)->Result<solver::sat::UniqueProof,String>{
+        let cert=self.certify()?;
+        solver::sat::prove_blocked_cdcl(&self.blocked(&cert.solution)?,cert.solution)
+    }
     pub fn verify_proof(&self,proof:&solver::sat::UniqueProof)->Result<(),String>{
         solver::sat::verify_unique(&self.blocked(&proof.solution)?,proof)
     }

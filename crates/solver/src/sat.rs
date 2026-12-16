@@ -230,6 +230,13 @@ pub fn prove_blocked(f:&Cnf,solution:Vec<u8>)->Result<UniqueProof,String>{
         Outcome::Unsat(rup)=>{verify(f,&rup)?;Ok(UniqueProof{format:"puzzlefoundry-rup-v1".into(),solution,rup})}
     }
 }
+/// Optional optimized backend. The independent proof checker remains authoritative.
+pub fn prove_blocked_cdcl(f:&Cnf,solution:Vec<u8>)->Result<UniqueProof,String>{
+    match cdcl::Session::new(f).solve()?{
+        Outcome::Sat(_)=>Err("a second solution exists".into()),
+        Outcome::Unsat(rup)=>{verify(f,&rup)?;Ok(UniqueProof{format:"puzzlefoundry-rup-v1".into(),solution,rup})}
+    }
+}
 pub fn verify_unique(f:&Cnf,p:&UniqueProof)->Result<(),String>{
     if p.format!="puzzlefoundry-rup-v1"{return Err("unknown proof format".into());}
     verify(f,&p.rup)

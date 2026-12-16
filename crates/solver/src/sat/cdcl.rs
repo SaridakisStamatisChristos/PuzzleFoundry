@@ -1,6 +1,6 @@
 //! Append-only incremental CDCL with first-UIP learning, nonchronological
-//! backtracking and independently replayable RUP proofs. Full-clause scanning
-//! is intentional for the reference implementation; watched literals are future work.
+//! backtracking and independently replayable RUP proofs. Two-watched-literal propagation;
+//! branching still uses a full-clause reference heuristic.
 use super::{Cnf,Clause,Outcome,RupProof,MAX_PROOF,MAX_DEPTH,literal,tick};
 use std::collections::BTreeSet;
 
@@ -27,17 +27,27 @@ impl Session {
     pub fn solve(&mut self)->Result<Outcome,String>{
         let mut s=State::new(self.db.vars);
         let mut work=0;
+        let mut watches=Watch::new(self.db.vars);
+        for id in 0..self.db.clauses.len(){watches.attach(&self.db,id);}
+        let mut conflict=watches.initial_units(&self.db,&mut s)?;
         loop {
-            if let Some(conflict)=s.propagate(&self.db,&mut work)?{
+            if let Some(conflict_id)=match conflict.take(){Some(id)=>Some(id),None=>watches.propagate(&self.db,&mut s,&mut work)?}{
                 if s.level==0{
                     if self.learned.last().map_or(true,|c|!c.is_empty()){self.learn(vec![])?;}
                     let proof=RupProof{clauses:self.learned.clone()};
                     super::verify(&self.base,&proof)?;
                     return Ok(Outcome::Unsat(proof));
                 }
-                let (learned,back)=s.analyze(&self.db,conflict,&mut work)?;
+                let (learned,back)=s.analyze(&self.db,conflict_id,&mut work)?;
+                let asserting=learned[0];
+                // Attach using the asserting literal and a highest-level other literal.
+                let second=learned.iter().copied().skip(1).max_by_key(|&l|s.levels[var(l)]);
                 self.learn(learned)?;
+                let id=self.db.clauses.len()-1;
                 s.backtrack(back);
+                watches.attach_asserting(&self.db,id,asserting,second)?;
+                watches.qhead=watches.qhead.min(s.trail.len());
+                s.assign(asserting,Some(id))?;
                 continue;
             }
             let Some(l)=s.choose(&self.db,&mut work)? else{
@@ -50,6 +60,66 @@ impl Session {
         }
     }
 }
+/// Watches remain valid when assignments are undone. On backjump the learned
+/// asserting literal is explicitly enqueued; its second watch is chosen at the
+/// backjump level, not from arbitrary clause order.
+struct Watch{
+    lists:Vec<Vec<usize>>,positions:Vec<[usize;2]>,units:Vec<usize>,empty:Option<usize>,qhead:usize,
+}
+fn slot(l:i32)->usize{2*(var(l)-1)+usize::from(l<0)}
+impl Watch{
+    fn new(n:usize)->Self{Self{lists:vec![vec![];2*n],positions:vec![],units:vec![],empty:None,qhead:0}}
+    fn attach(&mut self,db:&Cnf,id:usize){
+        let c=&db.clauses[id];self.positions.push([0,if c.len()>1{1}else{0}]);
+        match c.len(){
+            0=>self.empty=Some(id),
+            1=>self.units.push(id),
+            _=>{self.lists[slot(c[0])].push(id);self.lists[slot(c[1])].push(id);}
+        }
+    }
+    fn attach_asserting(&mut self,db:&Cnf,id:usize,asserting:i32,second:Option<i32>)->Result<(),String>{
+        let c=&db.clauses[id];
+        if c.len()<=1{self.attach(db,id);return Ok(());}
+        let a=c.iter().position(|&l|l==asserting).ok_or("missing asserting literal")?;
+        let b=c.iter().position(|&l|Some(l)==second).ok_or("missing second watch")?;
+        if a==b{return Err("duplicate watch".into());}
+        self.positions.push([a,b]);
+        self.lists[slot(c[a])].push(id);self.lists[slot(c[b])].push(id);Ok(())
+    }
+    fn initial_units(&self,db:&Cnf,s:&mut State)->Result<Option<usize>,String>{
+        if self.empty.is_some(){return Ok(self.empty);}
+        for &id in &self.units{
+            let l=db.clauses[id][0];
+            match literal(&s.values,l){-1=>return Ok(Some(id)),0=>s.assign(l,Some(id))?,_=>{}}
+        }Ok(None)
+    }
+    fn propagate(&mut self,db:&Cnf,s:&mut State,work:&mut u64)->Result<Option<usize>,String>{
+        while self.qhead<s.trail.len(){
+            let falsified=-s.trail[self.qhead];self.qhead+=1;
+            let idx=slot(falsified);
+            let pending=std::mem::take(&mut self.lists[idx]);
+            let mut it=pending.into_iter();
+            while let Some(id)=it.next(){
+                let c=&db.clauses[id];tick(work,c.len())?;
+                let [a,b]=self.positions[id];
+                let (side,other)=if c[a]==falsified{(0,b)}else if c[b]==falsified{(1,a)}else{return Err("stale watch".into());};
+                let l=c[other];
+                if literal(&s.values,l)==1{self.lists[idx].push(id);continue;}
+                let replacement=(0..c.len()).find(|&j|j!=a&&j!=b&&literal(&s.values,c[j])!=-1);
+                if let Some(j)=replacement{
+                    self.positions[id][side]=j;self.lists[slot(c[j])].push(id);continue;
+                }
+                self.lists[idx].push(id);
+                match literal(&s.values,l){
+                    -1=>{self.lists[idx].extend(it);return Ok(Some(id));}
+                    0=>s.assign(l,Some(id))?,
+                    _=>{}
+                }
+            }
+        }
+        Ok(None)
+    }
+}
 struct State{
     values:Vec<i8>,levels:Vec<usize>,reason:Vec<Option<usize>>,trail:Vec<i32>,level:usize,
 }
@@ -60,26 +130,6 @@ impl State{
         let i=var(l);let v=if l>0{1}else{-1};
         if self.values[i]!=0{return Err("CDCL double assignment".into());}
         self.values[i]=v;self.levels[i]=self.level;self.reason[i]=reason;self.trail.push(l);Ok(())
-    }
-    fn propagate(&mut self,db:&Cnf,work:&mut u64)->Result<Option<usize>,String>{
-        loop{
-            let mut changed=false;
-            for (id,c) in db.clauses.iter().enumerate(){
-                tick(work,c.len())?;
-                if c.iter().any(|&l|literal(&self.values,l)>0){continue;}
-                let mut unknown=None;let mut multiple=false;
-                for &l in c{
-                    if literal(&self.values,l)==0{
-                        if unknown.is_some_and(|u|u!=l){multiple=true;break;}
-                        unknown=Some(l);
-                    }
-                }
-                if multiple{continue;}
-                if let Some(l)=unknown{self.assign(l,Some(id))?;changed=true;}
-                else{return Ok(Some(id));}
-            }
-            if !changed{return Ok(None);}
-        }
     }
     fn choose(&self,db:&Cnf,work:&mut u64)->Result<Option<i32>,String>{
         let mut best=None;
@@ -152,6 +202,22 @@ mod tests{
         super::super::verify(s.formula(),&p).unwrap();
         s.add_clause(vec![1]).unwrap();
         assert!(matches!(s.solve().unwrap(),Outcome::Unsat(_)));
+    }
+    #[test]fn watched_random_formulas(){
+        let mut x=912u64;
+        for _ in 0..1200{
+            let mut f=Cnf::new(6).unwrap();
+            for _ in 0..24{
+                let mut c=vec![];
+                for _ in 0..3{
+                    x=x.wrapping_mul(6364136223846793005).wrapping_add(1);
+                    let v=((x>>32)%6+1)as i32;
+                    c.push(if x&1==0{v}else{-v});
+                }
+                f.add(c).unwrap();
+            }
+            check(&f);
+        }
     }
     #[test]fn repeated_incremental_differential(){
         let mut x=7u64;

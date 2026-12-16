@@ -47,3 +47,6 @@
 
 ## Custom publishing integration (CI pending)
 - Custom batch generation, exact proof and trace replay at publication boundary, generic coordinate grid and complete rule-sheet SVG/PDF, ZIP packs and book interiors with solutions. Generic rule sheets are faithful but do not yet provide native graphical cage/arrow/region notation, calibrated difficulty, remote feeds or full cross-genre deduplication.
+
+## Watched-literal CDCL (CI pending)
+- Two watched literals, queued propagation, explicit assertion after first-UIP backjump, randomized brute-force differential tests and optional CLI proof path. Production DPLL is retained until qualification. Full-clause branch selection, no temporary assumptions or restarts yet.
