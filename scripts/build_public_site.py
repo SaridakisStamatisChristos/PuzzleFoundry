@@ -13,7 +13,7 @@ REPO = Path(__file__).resolve().parents[1]
 # Explicit allowlist: never copy the repository, arbitrary directories,
 # delivery ledgers, merchant secrets, or customer artifacts.
 SITE_FILES = ("index.html", "style.css", "site.mjs", "catalogue.mjs")
-PLAYER_FILES = ("index.html", "style.css", "player.mjs", "engine.mjs", "layouts.mjs")
+PLAYER_FILES = ("index.html", "style.css", "player.mjs", "engine.mjs", "layouts.mjs", "physical.mjs")
 SAMPLES = (
     ("number", "Sudoku", False),
     ("picture", "Picture logic", False),
@@ -21,6 +21,10 @@ SAMPLES = (
     ("star-battle-5", "Star Battle", True),
     ("knight-path", "Knight path", True),
 )
+import sys
+sys.path.insert(0,str(REPO))
+from commerce.fulfillment import premium_commands
+SAMPLES += tuple((p,t,True) for p,t in [["premium-sudoku","Classic Sudoku"],["premium-nonogram","Nonogram"],["premium-killer","Killer Sudoku"],["premium-kakuro","Kakuro"],["premium-cross-sums","Cross Sums"],["premium-arithmetic","Arithmetic cages"],["premium-star-battle","Star Battle"],["premium-battleships","Battleships"],["premium-bridges","Bridges"],["premium-slitherlink","Slitherlink"],["premium-knight-path","Knight Path"],["premium-king-path","King Path"]])
 def call(exe, *args):
     subprocess.run([str(exe), *map(str,args)], check=True)
 
@@ -41,11 +45,16 @@ def build(exe, destination, seed):
         manifest=[]
         for i,(preset,title,custom) in enumerate(SAMPLES):
             candidates=work/preset
-            call(exe,"generate-variant-batch" if custom else "generate",preset,seed+i,1,*([] if custom else [1]),candidates)
+            premium=preset.startswith("premium-")
+            if premium:
+                args,kind=premium_commands(preset,seed+i,1,candidates);call(exe,*args)
+            else: call(exe,"generate-variant-batch" if custom else "generate",preset,seed+i,1,*([] if custom else [1]),candidates)
             archive=stage/"site"/"samples"/f"{preset}.zip"
-            call(exe,"pack-custom" if custom else "pack",candidates,archive)
+            call(exe,"pack-"+kind if premium else ("pack-custom" if custom else "pack"),candidates,archive)
             with zipfile.ZipFile(archive) as z:
-                if set(z.namelist())!={"00001.json","00001.svg","00001-solution.svg","00001.pdf","00001-solution.pdf"} or len(z.namelist())!=5 or z.testzip() is not None:
+                expected={"00001.json","00001.svg","00001-solution.svg","00001.pdf","00001-solution.pdf"}
+                if premium:expected.add("00001-guide.md")
+                if set(z.namelist())!=expected or len(z.namelist())!=len(expected) or z.testzip() is not None:
                     raise ValueError("unexpected sample archive")
                 raw=z.read("00001.json")
                 record=json.loads(raw)
@@ -53,7 +62,7 @@ def build(exe, destination, seed):
                     raise ValueError("missing sample proof")
                 check=work/f"{preset}.json"
                 check.write_bytes(raw)
-                call(exe,"verify-custom" if custom else "check-published",check)
+                call(exe,"verify-"+kind if premium else ("verify-custom" if custom else "check-published"),check)
                 call("node",REPO/"scripts"/"verify_player_record.mjs",check)
                 svg=z.read("00001.svg")
                 if ET.fromstring(svg).tag!="{http://www.w3.org/2000/svg}svg":

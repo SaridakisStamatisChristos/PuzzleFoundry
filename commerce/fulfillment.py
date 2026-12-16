@@ -230,7 +230,7 @@ class Ledger:
             c.execute("DELETE FROM tokens WHERE sid=?",(sid,))
             c.execute("DELETE FROM claims WHERE sid=?",(sid,))
 
-def work(ledger,exe):
+def work(ledger,exe,inventory=None):
     row=ledger.next_order()
     if row is None: return "idle"
     sid=row["sid"];preset=row["preset"];count=row["count"]
@@ -270,19 +270,27 @@ def work(ledger,exe):
             if not reservation.exists():
                 seed=int.from_bytes(hashlib.sha256(f"commerce-v1:{sid}:{attempt}".encode()).digest()[:8],"big")
                 folder=tmp/"candidates"
-                if premium: run(*premium_commands(preset,seed,count,folder)[0])
+                if premium and inventory is not None and inventory.stage(preset,count,folder,attempt): pass
+                elif premium: run(*premium_commands(preset,seed,count,folder)[0])
                 else: run("generate" if base else "generate-variant-batch",preset,seed,count,*([2] if base else []),folder)
                 run(pack,folder,archive)
                 records=tmp/"published"
                 validate_pack(archive,records)
                 result=run("reserve-purchase",ledger.delivery_root,rid,records,check=False)
                 if result.returncode:
-                    if "puzzle already delivered to a customer" in result.stderr: continue
+                    if "puzzle already delivered to a customer" in result.stderr or "feed locked" in result.stderr:
+                        if "feed locked" in result.stderr: time.sleep(min(2,0.1*(attempt+1)))
+                        continue
                     raise Rejected("reservation failed: "+result.stderr.strip())
                 archive.unlink()
             # The committed reservation is authoritative, even if a different
             # worker won the race or the database transaction previously failed.
-            run("reserve-purchase",ledger.delivery_root,rid,reservation/"records")
+            for retry in range(30):
+                result=run("reserve-purchase",ledger.delivery_root,rid,reservation/"records",check=False)
+                if result.returncode==0:break
+                if "feed locked" not in result.stderr:raise Rejected(result.stderr.strip())
+                time.sleep(0.2)
+            else:raise Rejected("reservation replay lock timeout")
             manifest=json.loads((reservation/"reservation.json").read_text(encoding="utf-8"))
             if manifest["id"]!=rid or len(manifest["keys"])!=count: raise Rejected("reservation mismatch")
             run(pack,reservation/"records",archive)

@@ -31,8 +31,8 @@ try{
   const page=await context.newPage();
   page.on("pageerror",err=>errors.push(err.message));
   await page.goto(origin+"/site/");
-  assert.equal(await page.locator("#catalogue .product").count(),4);
-  assert.equal(await page.locator("#samples .product").count(),5);
+  assert.equal(await page.locator("#catalogue .product").count(),16);
+  assert.equal(await page.locator("#samples .product").count(),17);
   assert.equal(await page.getByText("Checkout not configured",{exact:true}).count(),4);
   assert.equal(await page.locator('a[href^="https://buy.stripe.com"]').count(),0);
   await page.screenshot({path:path.join(evidence,"storefront-desktop.png"),fullPage:true});
