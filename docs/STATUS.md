@@ -100,3 +100,8 @@
 
 ## Full catalogue qualification workflow (execution pending)
 - 25 configurations (2 base + 23 custom), three accepted puzzles per configuration, 75 total. Checks distinct canonical keys within each configuration, independent Rust counts/proofs and deduction gates, checked published JSON through both Rust and independent browser validators, SVG XML, ZIP CRC and PDF header/trailer, and book production. Fail closed if any configuration cannot deliver the requested count. This is a separate catalogue gate, not a 75-puzzle replacement for the already completed 10,000-puzzle run. PDF checks are structural, not visual or print-vendor approval.
+
+## Catalogue qualified
+- e6eb4ca: 25 configurations, 75 puzzles, full catalogue run 49809330637 succeeded.
+## Native browser player (CI pending)
+- Exact rule recognition for loop/knight/king, clue-only Kakuro and Star Battle. Native black clue cells, region boundaries/star marks and graph visualization with editable link list; generic model editor retained as fallback. Witness data only used for explicit hints. Node recognition regression tests and catalogue-native recognition gate. Browser DOM automation still outstanding.

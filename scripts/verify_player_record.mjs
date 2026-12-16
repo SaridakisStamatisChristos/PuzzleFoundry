@@ -8,3 +8,6 @@ assert.ok(check(p,p.solution),"witness not accepted");
 const wrong=p.solution.slice();
 wrong[0]=0;
 assert.ok(!check(p,wrong),"incomplete board accepted");
+
+import {layoutFor} from "../player/layouts.mjs";
+if(["loop-3","knight-path","king-path","kakuro-4","star-battle-5"].includes(p.title))assert.ok(layoutFor(p),"native layout recognition failed");

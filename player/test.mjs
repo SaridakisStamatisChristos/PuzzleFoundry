@@ -17,3 +17,6 @@ console.log("Player validation tests passed");
 
 const graph=normalize({width:3,height:1,givens:[0,0,0],model:{order:2,cells:3,rules:[{Connected:{cells:[0,1,2],edges:[[0,1],[1,2]],value:2}}]}});
 assert(check(graph,[2,2,2]));assert(!check(graph,[2,1,2]));assert(!check(graph,[1,1,1]));
+
+import {graphLayout,layoutFor} from "./layouts.mjs";
+for(const name of ["loop-3","knight-path","king-path"]){const l=graphLayout(name);const raw={name,width:l.edges.length,height:1,givens:Array(l.edges.length).fill(0),model:{order:2,cells:l.edges.length,rules:l.rules}};assert.equal(layoutFor(normalize(raw)).type,"graph");raw.model.rules.pop();assert.equal(layoutFor(normalize(raw)),null);}
