@@ -134,6 +134,25 @@ pub fn custom_pages(p:&genres::custom::CustomPuzzle,proof:&solver::sat::UniquePr
         if v!=0{label(&mut s,x+step*0.25,y+step*0.25,step*0.46,&v.to_string());}
     }}
     let mut pages=vec![s];
+    if let Some(g)=crate::graph::diagram(p,proof,solution){
+        let mut diagram=String::from("0 G 0 g\n");
+        label(&mut diagram,30.0,h-30.0,12.0,&format!("{} {index} - graph",if solution{"Solution"}else{"Puzzle"}));
+        label(&mut diagram,30.0,h-52.0,9.0,"Solid = present; dashed = excluded; omitted = unknown in puzzle.");
+        let pitch=((w-100.0)/(g.width-1).max(1)as f64).min((h-160.0)/(g.height-1).max(1)as f64).min(80.0);
+        let x0=(w-(g.width-1)as f64*pitch)/2.0;
+        let pos=|i:usize|(x0+g.nodes[i].x as f64*pitch,h-115.0-g.nodes[i].y as f64*pitch);
+        for e in &g.edges{
+            let(x,y)=pos(e.a);let(xx,yy)=pos(e.b);
+            let style=if e.present{"0 G 2.4 w [] 0 d"}else{"0.45 G 0.7 w [3 3] 0 d"};
+            let _=writeln!(diagram,"q {style} {x:.2} {y:.2} m {xx:.2} {yy:.2} l S Q");
+        }
+        for(i,n)in g.nodes.iter().enumerate(){
+            let(x,y)=pos(i);
+            let _=writeln!(diagram,"q 1 g 0 G 0.8 w {:.2} {:.2} 20 20 re B Q",x-10.0,y-10.0);
+            label(&mut diagram,x-7.0,y-3.0,8.0,&n.label);
+        }
+        pages.push(diagram);
+    }
     if !solution{
         // Conservative character width and fixed line spacing; every rule is
         // printed on one or more following pages, never silently truncated.

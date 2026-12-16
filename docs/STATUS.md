@@ -85,3 +85,6 @@
 
 ## Fleet and bridge presets (CI pending)
 - Ships: 4x4 occupancy board, fleet of one domino and two singleton ships, no diagonal contact, exact occupied adjacency count, row/column clues. Bridges: eight perimeter islands, zero-to-two bridges per link, two potentially crossing interior links with exclusion, exact island degrees and connected active links. Both use explicit auxiliary variables, exact finite-domain count and independently replayed SAT proof. These are small clue-assisted rule-sheet puzzles, not yet conventional graphical editions. Added two initial genre types (15 total). Tests use seeds 7 and 42; new CI pending.
+
+## Graph diagrams (CI pending)
+- SVG and PDF include a native vertex-and-link diagram for exactly recognized loop and path rules. Solid selected edges, dashed excluded edges and omitted unknown edges; solution diagrams draw selected edges only. Original edge-variable grid/rule sheets remain complete. Rendering test ensures puzzle diagrams do not reveal hidden witness edges. Ships/bridges still use rule-sheet editions; graph-native interactive player not yet implemented.

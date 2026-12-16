@@ -32,3 +32,5 @@ pub mod archive;
 pub mod custom;
 
 mod notation;
+
+mod graph;

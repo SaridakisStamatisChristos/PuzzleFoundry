@@ -69,7 +69,9 @@ pub fn svg(p:&CustomPuzzle,proof:&UniqueProof,solution:bool)->Result<String,Stri
     let lines=if solution{vec![]}else{rule_lines(p,90)?};
     let step=36;let x0=45;let y0=70;
     let width=(x0+p.width*step+30).max(760);
-    let height=y0+p.height*step+45+lines.len()*16;
+    let graph=crate::graph::diagram(p,proof,solution);
+    let extra=graph.as_ref().map_or(0,|g|70+(g.height-1)*65);
+    let height=y0+p.height*step+45+extra+lines.len()*16;
     let mut s=format!("<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{width}\" height=\"{height}\" viewBox=\"0 0 {width} {height}\"><rect width=\"100%\" height=\"100%\" fill=\"white\"/>");
     let _=write!(s,"<g font-family=\"monospace\" fill=\"black\"><text x=\"20\" y=\"24\" font-size=\"18\">{} - {}</text>",xml(&p.name),if solution{"Solution"}else{"Puzzle"});
     for c in 0..p.width{let _=write!(s,"<text x=\"{}\" y=\"62\" font-size=\"12\" text-anchor=\"middle\">C{}</text>",x0+c*step+step/2,c+1);}
@@ -103,6 +105,20 @@ pub fn svg(p:&CustomPuzzle,proof:&UniqueProof,solution:bool)->Result<String,Stri
         let v=if solution{proof.solution[i]}else{p.givens[i]};
         if v!=0{let _=write!(s,"<text x=\"{}\" y=\"{}\" font-size=\"19\" text-anchor=\"middle\">{v}</text>",x+step/2,y+step/2+6);}
     }}
-    for (i,line) in lines.iter().enumerate(){let _=write!(s,"<text x=\"20\" y=\"{}\" font-size=\"12\">{}</text>",y0+p.height*step+27+i*16,xml(line));}
+    if let Some(g)=graph{
+        let gx=70.0;let gy=(y0+p.height*step+55)as f64;let pitch=65.0;
+        let pos=|i:usize|(gx+g.nodes[i].x as f64*pitch,gy+g.nodes[i].y as f64*pitch);
+        for e in &g.edges{
+            let(x,y)=pos(e.a);let(xx,yy)=pos(e.b);
+            let stroke=if e.present{"stroke=\"black\" stroke-width=\"3\""}else{"stroke=\"#777\" stroke-width=\"1\" stroke-dasharray=\"4 4\""};
+            let _=write!(s,"<path d=\"M{x:.1} {y:.1} L{xx:.1} {yy:.1}\" fill=\"none\" {stroke}/>");
+        }
+        for (i,n) in g.nodes.iter().enumerate(){
+            let(x,y)=pos(i);
+            let _=write!(s,"<circle cx=\"{x:.1}\" cy=\"{y:.1}\" r=\"12\" fill=\"white\" stroke=\"black\"/><text x=\"{x:.1}\" y=\"{:.1}\" text-anchor=\"middle\" font-size=\"9\">{}</text>",y+3.0,n.label);
+        }
+        let _=write!(s,"<text x=\"20\" y=\"{}\" font-size=\"12\">Graph: solid = present, dashed = excluded, omitted = unknown in puzzle.</text>",y0+p.height*step+24);
+    }
+    for (i,line) in lines.iter().enumerate(){let _=write!(s,"<text x=\"20\" y=\"{}\" font-size=\"12\">{}</text>",y0+p.height*step+27+extra+i*16,xml(line));}
     s.push_str("</g></svg>");Ok(s)
 }
