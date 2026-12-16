@@ -51,9 +51,65 @@ fn quality(s:&Spec,g:&[u8],m:&Model,t:&Trace)->Quality{
     Quality{tier:tier.into(),active_cells:g.iter().filter(|&&v|v==0).count(),visible_givens:match s{Spec::Kakuro{..}|Spec::CrossSums{..}=>0,_=>g.iter().filter(|&&v|v!=0).count()},rule_count:m.rules.len(),deduction_steps:t.steps.len(),conditional_steps,waves:t.waves}
 }
 fn key(s:&Spec,g:&[u8])->String{
-    // Exact semantic key, including every explicit clue. D4 canonicalization
-    // of physical layouts is separate from this exact identity check.
-    format!("physical-v1:{s:?}:{g:?}")
+    // Canonicalize geometry, explicit clues, and unordered cage/region labels
+    // under the eight board isometries. Cross-sums and Kakuro share semantics.
+    let (w,h)=match s{
+        Spec::Kakuro{n,..}|Spec::CrossSums{n,..}|Spec::Arithmetic{n,..}|Spec::Stars{n,..}|Spec::Ships{n,..}=>(*n,*n),
+        Spec::Loop{n,..}=>(*n+1,*n+1),Spec::Bridges{side,..}=>(*side,*side),
+        Spec::Path{width,height,..}=>(*width,*height),
+    };
+    let mut keys=vec![];
+    for t in [false,true]{for fy in [false,true]{for fx in [false,true]{
+        let(ww,hh)=if t{(h,w)}else{(w,h)};
+        let map=|i:usize,iw:usize,ih:usize|{
+            let(x,y)=(i%iw,i/iw);let(x,y,ow,oh)=if t{(y,x,ih,iw)}else{(x,y,iw,ih)};
+            let x=if fx{ow-1-x}else{x};let y=if fy{oh-1-y}else{y};y*ow+x
+        };
+        let ids=|a:&[usize]|{let mut b:Vec<_>=a.iter().map(|&i|map(i,w,h)).collect();b.sort_unstable();b};
+        let board=||{let mut out=vec![0;g.len()];for(i,&v)in g.iter().enumerate(){out[map(i,w,h)]=v;}out};
+        let k=match s{
+            Spec::Kakuro{white,runs,..}|Spec::CrossSums{white,runs,..}=>{
+                let mut runs:Vec<_>=runs.iter().map(|r|(ids(&r.cells),r.target)).collect();runs.sort();
+                format!("cross:{ww}:{hh}:{:?}:{runs:?}",ids(white))
+            }
+            Spec::Arithmetic{cages,..}=>{
+                let mut cages:Vec<_>=cages.iter().map(|c|(ids(&c.cells),&c.op,c.target)).collect();cages.sort();
+                format!("arithmetic:{ww}:{hh}:{cages:?}")
+            }
+            Spec::Stars{regions,stars,..}=>{
+                let mut groups:Vec<_>=(0..w).map(|j|ids(&(0..w*h).filter(|&i|regions[i]==j).collect::<Vec<_>>())).collect();groups.sort();
+                format!("stars:{ww}:{hh}:{stars}:{groups:?}")
+            }
+            Spec::Ships{rows,cols,..}=>{
+                let(mut r,mut c)=if t{(cols.clone(),rows.clone())}else{(rows.clone(),cols.clone())};
+                if fy{r.reverse();}if fx{c.reverse();}
+                format!("ships:{ww}:{hh}:{r:?}:{c:?}:{:?}",board())
+            }
+            _=>{
+                let(nodes,_,edges)=s.edges().unwrap();
+                let mut links:Vec<_>=edges.iter().zip(g).map(|(e,&v)|{
+                    let a=map(nodes[e[0]],w,h);let b=map(nodes[e[1]],w,h);(a.min(b),a.max(b),v)
+                }).collect();links.sort();
+                match s{
+                    Spec::Bridges{degrees,..}=>{
+                        let mut clues:Vec<_>=nodes.iter().zip(degrees).map(|(&i,&d)|(map(i,w,h),d)).collect();clues.sort();
+                        format!("bridges:{ww}:{hh}:{clues:?}:{links:?}")
+                    }
+                    Spec::Loop{n,clues}=>{
+                        let mut out=vec![None;n*n];for(i,&v)in clues.iter().enumerate(){out[map(i,*n,*n)]=v;}
+                        format!("loop:{ww}:{hh}:{out:?}:{links:?}")
+                    }
+                    Spec::Path{start,end,knight,..}=>{
+                        let a=map(*start,w,h);let b=map(*end,w,h);
+                        format!("path:{ww}:{hh}:{knight}:{}:{}:{links:?}",a.min(b),a.max(b))
+                    }
+                    _=>unreachable!()
+                }
+            }
+        };
+        keys.push(k);
+    }}}
+    format!("physical-v2:{}",keys.into_iter().min().unwrap())
 }
 fn finish(s:Spec,solution:Vec<u8>,seed:u64,mut g:Vec<u8>,rng:&mut Rng,clue_limit:usize)->Result<Option<Entry>,String>{
     let(m,w,h,base)=s.model()?;
@@ -102,9 +158,12 @@ fn cross(seed:u64,n:usize,cross:bool,rng:&mut Rng)->Result<Option<Entry>,String>
     }
     if runs.iter().any(|r|!(2..=4).contains(&r.len())){return Ok(None);}
     let mut solution=vec![1;n*n];for &i in &white{solution[i]=0;}
+    // Extreme sums sharply constrain the distinct-digit run combinations.
+    // Randomly select the low or high end of the available digit set.
+    let high=rng.next_u64()%2==0;
     for &i in &white{
         let mut v:Vec<_>=(1..=9).filter(|x|runs.iter().filter(|r|r.contains(&i)).all(|r|r.iter().all(|&j|solution[j]!=*x))).collect();
-        if v.is_empty(){return Ok(None);}rng.shuffle(&mut v);solution[i]=v[0];
+        if v.is_empty(){return Ok(None);}if high{v.reverse();}v.truncate(3);rng.shuffle(&mut v);solution[i]=v[0];
     }
     let runs=runs.into_iter().map(|cells|Run{target:cells.iter().map(|&i|solution[i]as u32).sum(),cells}).collect();
     let s=if cross{Spec::CrossSums{n,white,runs}}else{Spec::Kakuro{n,white,runs}};
@@ -269,4 +328,22 @@ pub fn guide(e:&Entry)->Result<String,String>{
         let reason=if let Some(r)=t.rule{format!("Rule {} eliminates unsupported candidates",r+1)}else{let(p,v)=t.pivot.unwrap();format!("Assuming variable {} = {} contradicts the local rules",p+1,v)};
         let _=writeln!(s,"\n{}. {}: {}.",i+1,reason,t.removed.iter().map(|&(j,v)|format!("{} != {}",j+1,v)).collect::<Vec<_>>().join(", "));
     }Ok(s)
+}
+
+#[cfg(test)]
+mod tests{
+    use super::*;
+    #[test]fn canonical_path_reversal_and_reflection(){
+        let a=Spec::Path{width:5,height:5,knight:true,start:0,end:24};
+        let b=Spec::Path{width:5,height:5,knight:true,start:24,end:0};
+        let (_,_,edges)=a.edges().unwrap();let mut g=vec![0;edges.len()];g[0]=1;
+        assert_eq!(key(&a,&g),key(&b,&g));
+        let c=Spec::Path{width:5,height:5,knight:true,start:4,end:20};
+        let mut reflected=vec![0;edges.len()];
+        for (i,&[x,y]) in edges.iter().enumerate(){
+            let f=|i:usize|i/5*5+4-i%5;let(a,b)=(f(x),f(y));
+            let j=edges.iter().position(|&e|e==[a.min(b),a.max(b)]).unwrap();reflected[j]=g[i];
+        }
+        assert_eq!(key(&a,&g),key(&c,&reflected));
+    }
 }

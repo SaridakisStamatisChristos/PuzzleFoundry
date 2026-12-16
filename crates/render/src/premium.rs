@@ -7,7 +7,6 @@ struct Scene{w:f64,h:f64,marks:Vec<Mark>,rules:&'static str}
 fn scene(s:&Spec,g:&[u8],sol:&[u8],answer:bool)->Result<Scene,String>{
     let(m,_,_,_)=s.model()?;if g.len()!=m.cells||!s.accepts(sol){return Err("invalid physical diagram".into());}
     let v=if answer{sol}else{g};let mut a=vec![];
-    let mut text=|_:f64|{};let _=&mut text;
     let (w,h,rule)=match s{
         Spec::Kakuro{n,white,runs}|Spec::CrossSums{n,white,runs}=>{
             let n=*n;
@@ -16,7 +15,7 @@ fn scene(s:&Spec,g:&[u8],sol:&[u8],answer:bool)->Result<Scene,String>{
             }
             let mut split=vec![];
             for r in runs{let i=r.cells[0];let horizontal=r.cells[1]==i+1;let j=i-if horizontal{1}else{n};let(x,y)=((j%n)as f64,(j/n)as f64);
-                if !split.contains(&j){a.push(Mark::Text(x+0.5,y+0.5,0.9,"/".into(),true));split.push(j);}
+                if !split.contains(&j){a.push(Mark::Text(x+0.5,y+0.68,0.9,"\\".into(),true));split.push(j);}
                 let(x,y)=if horizontal{(x+0.73,y+0.33)}else{(x+0.26,y+0.78)};a.push(Mark::Text(x,y,0.24,r.target.to_string(),true));
             }(n as f64,n as f64,"Digits 1-9, no repeats in a run. Upper clue = right; lower = down.")
         }

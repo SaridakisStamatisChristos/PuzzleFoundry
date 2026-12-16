@@ -13,4 +13,6 @@ target/release/puzzlefoundry pack-physical puzzles edition.zip
 target/release/puzzlefoundry book-physical puzzles "Logic puzzles" edition.pdf
 ```
 
-Difficulty labels are heuristic, not independently calibrated. The semantic key currently rejects exact duplicates, not all isomorphic layouts. Qualification requires five independently verified and published records per family. No claim of successful qualification before actual workflow evidence. Dedicated premium exports do not yet integrate commercial feeds. 
+Difficulty labels are heuristic, not independently calibrated. Canonical keys reject board rotations/reflections, normalize cage/region identifiers and path reversal, and treat Kakuro/cross-sums as the same rules. General graph isomorphism and digit relabeling are not claimed. Qualification requires five independently verified and published records per family. No claim of successful qualification before actual workflow evidence. Dedicated premium exports do not yet integrate commercial feeds. 
+
+Initial qualification passed seven configurations. Random uniformly sampled cross-sum witnesses yielded too few unique puzzles; the repaired sampler uses extreme sums (random distinct digits biased toward 1 or 9), retaining the original uniqueness and deduction requirements.
