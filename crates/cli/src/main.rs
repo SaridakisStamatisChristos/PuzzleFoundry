@@ -41,6 +41,18 @@ fn run(a:&[String])->Result<(),String>{
         }
         ["verify",path]=>println!("{}",json(&load(path)?.certify()?)?),
         ["prove",path,out]=>write_new(Path::new(out),&json(&load(path)?.prove()?)?)?,
+        ["check-published",path]=>{
+            let record:serde_json::Value=serde_json::from_str(&fs::read_to_string(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+            let proof:solver::sat::UniqueProof=serde_json::from_value(record.get("proof").cloned().ok_or("missing embedded proof")?).map_err(|e|e.to_string())?;
+            let cert:genres::Certificate=serde_json::from_value(record.get("certificate").cloned().ok_or("missing certificate")?).map_err(|e|e.to_string())?;
+            let puzzle=load(path)?;
+            if cert.count!=1||cert.solution!=proof.solution{return Err("certificate/proof mismatch".into());}
+            puzzle.verify_proof(&proof)?;
+            let fresh=grade::grade(&puzzle)?;
+            if !fresh.solved||fresh.trace.is_empty(){return Err("not logic-solvable".into());}
+            if serde_json::to_value(&fresh).map_err(|e|e.to_string())?!=*record.get("grade").ok_or("missing grade")?{return Err("grading record mismatch".into());}
+            println!("valid published puzzle and proof");
+        }
         ["check-proof",path,proof]=>{
             let p:solver::sat::UniqueProof=serde_json::from_str(&fs::read_to_string(proof).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
             load(path)?.verify_proof(&p)?;
@@ -61,12 +73,14 @@ fn run(a:&[String])->Result<(),String>{
                 let puzzle=load(p.to_str().ok_or("non-UTF8 path")?)?;
                 let cert=puzzle.certify()?;let grade=grade::grade(&puzzle)?;let key=puzzle.canonical()?;
                 if !grade.solved||grade.trace.is_empty()||!seen.insert(key.clone()){return Err("duplicate or trial-only puzzle".into());}
-                verified.push((grade.score,key,puzzle,cert,grade));
+                let proof=puzzle.prove_witness(cert.solution.clone())?;
+                puzzle.verify_proof(&proof)?;
+                verified.push((grade.score,key,puzzle,cert,grade,proof));
             }
             verified.sort_by(|a,b|(&a.0,&a.1).cmp(&(&b.0,&b.1)));
-            for(i,(_,_,puzzle,cert,grade))in verified.into_iter().enumerate(){
+            for(i,(_,_,puzzle,cert,grade,proof))in verified.into_iter().enumerate(){
                 let name=format!("{:05}",i+1);
-                entries.push((format!("{name}.json"),json(&serde_json::json!({"puzzle":puzzle,"certificate":cert,"grade":grade}))?.into_bytes()));
+                entries.push((format!("{name}.json"),json(&serde_json::json!({"puzzle":puzzle,"certificate":cert,"grade":grade,"proof":proof}))?.into_bytes()));
                 entries.push((format!("{name}.svg"),render::svg(&puzzle,false)?.into_bytes()));
                 entries.push((format!("{name}-solution.svg"),render::svg(&puzzle,true)?.into_bytes()));
                 entries.push((format!("{name}.pdf"),render::pdf::puzzle_pdf(&puzzle,false)?));
@@ -100,7 +114,7 @@ fn run(a:&[String])->Result<(),String>{
             let m=rules::parse(&fs::read_to_string(path).map_err(|e|e.to_string())?)?;
             println!("{}",json(&solver::count(&m,&vec![0;m.cells],2)?)?);
         }
-        _=>return Err("usage: puzzlefoundry generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | check-proof FILE PROOF | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | verify-custom FILE | solve-rules FILE".into()),
+        _=>return Err("usage: puzzlefoundry generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | verify-custom FILE | solve-rules FILE".into()),
     }Ok(())
 }
 fn main(){if let Err(e)=run(&std::env::args().skip(1).collect::<Vec<_>>()){eprintln!("{e}");std::process::exit(2);}}

@@ -50,3 +50,5 @@ cargo run -p puzzlefoundry -- generate-custom examples/ordered-cage.rules 2 1 7 
 cargo run -p puzzlefoundry -- verify-custom custom.json
 ```
 Presets: `diagonal`, `thermometer`, `killer`, `jigsaw` (4x4). The JSON path includes a checked RUP proof and rule-indexed deduction trace. Custom variants are not yet integrated with the built-in publishing formats.
+
+ZIP packs and local feed records now embed checked uniqueness proofs; book interiors also require proof success before output. Verify a published JSON with `cargo run -p puzzlefoundry -- check-published FILE`. Raw generation remains a draft stage.

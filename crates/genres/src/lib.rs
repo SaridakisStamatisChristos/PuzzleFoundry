@@ -14,7 +14,11 @@ impl Puzzle{
     }
     pub fn prove(&self)->Result<solver::sat::UniqueProof,String>{
         let cert=self.certify()?;
-        solver::sat::prove_blocked(&self.blocked(&cert.solution)?,cert.solution)
+        self.prove_witness(cert.solution)
+    }
+    pub fn prove_witness(&self,solution:Vec<u8>)->Result<solver::sat::UniqueProof,String>{
+        let formula=self.blocked(&solution)?;
+        solver::sat::prove_blocked(&formula,solution)
     }
     pub fn verify_proof(&self,proof:&solver::sat::UniqueProof)->Result<(),String>{
         solver::sat::verify_unique(&self.blocked(&proof.solution)?,proof)

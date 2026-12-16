@@ -26,6 +26,8 @@ pub fn deliver(root:&Path,customer:&str,date:&str,entry:&Entry)->Result<PathBuf,
     // Recompute grade rather than trusting supplied trace.
     let fresh_grade=grade::grade(&entry.puzzle)?;
     if !fresh_grade.solved||fresh_grade.trace.is_empty(){return Err("puzzle not logic-solvable".into());}
+    let proof=entry.puzzle.prove_witness(cert.solution.clone())?;
+    entry.puzzle.verify_proof(&proof)?;
     let verified=Entry{seed:entry.seed,puzzle:entry.puzzle.clone(),certificate:cert,grade:fresh_grade,canonical:key.clone()};
     for path in fs::read_dir(root).map_err(err)?{
         let path=path.map_err(err)?.path();
@@ -38,7 +40,9 @@ pub fn deliver(root:&Path,customer:&str,date:&str,entry:&Entry)->Result<PathBuf,
     if final_path.exists(){return Err("delivery already exists".into());}
     let stage=root.join(".staging");fs::create_dir(&stage).map_err(err)?;
     let result=(||{
-        put(&stage.join("puzzle.json"),&serde_json::to_vec_pretty(&verified).map_err(err)?)?;
+        let mut record=serde_json::to_value(&verified).map_err(err)?;
+        record["proof"]=serde_json::to_value(&proof).map_err(err)?;
+        put(&stage.join("puzzle.json"),&serde_json::to_vec_pretty(&record).map_err(err)?)?;
         put(&stage.join("puzzle.svg"),render::svg(&entry.puzzle,false)?.as_bytes())?;
         put(&stage.join("solution.svg"),render::svg(&entry.puzzle,true)?.as_bytes())?;
         put(&stage.join("puzzle.pdf"),&render::pdf::puzzle_pdf(&entry.puzzle,false)?)?;

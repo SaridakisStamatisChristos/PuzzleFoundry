@@ -32,6 +32,7 @@ jobs:
       - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom diagonal.json
       - run: cargo +1.85.0 run -p puzzlefoundry -- generate-custom examples/ordered-cage.rules 2 1 7 0 custom.json
       - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom custom.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- check-published deliveries/customer-a--2026-12-16/puzzle.json
       - name: Validate archive and PDF structure
         shell: bash
-        run: python3 -c "import zipfile; z=zipfile.ZipFile('picture.zip'); assert z.testzip() is None and len(z.namelist()) == 10; assert open('book.pdf','rb').read().startswith(b'%PDF-1.4')"
+        run: python3 -c "import zipfile; z=zipfile.ZipFile('picture.zip'); assert z.testzip() is None and len(z.namelist()) == 10; import json; assert 'proof' in json.loads(z.read('00001.json')); assert open('book.pdf','rb').read().startswith(b'%PDF-1.4')"

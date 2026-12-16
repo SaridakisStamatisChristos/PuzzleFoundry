@@ -6,7 +6,9 @@ pub fn interior(title:&str,puzzles:&[Puzzle],trim:Trim)->Result<Vec<u8>,String>{
     let mut seen=std::collections::HashSet::new();
     for p in puzzles{
         if !seen.insert(p.canonical()?){return Err("duplicate puzzle".into());}
-        if !grade::grade(p)?.solved{return Err("puzzle requires trial".into());}
+        let grade=grade::grade(p)?;
+        if !grade.solved||grade.trace.is_empty(){return Err("puzzle requires trial or has no deductions".into());}
+        let proof=p.prove()?;p.verify_proof(&proof)?;
     }
     let mut pages=vec![pdf::title_page(trim,title,"Fill each grid according to its rules. Solutions follow.")?];
     pages.push(pdf::title_page(trim,"Number placement","Use digits 1-9 once per row, column and 3x3 box.")?);
