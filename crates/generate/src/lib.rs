@@ -112,3 +112,5 @@ mod tests{
 pub mod custom;
 
 pub mod premium;
+
+pub mod sudoku;
