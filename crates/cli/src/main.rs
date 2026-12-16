@@ -30,11 +30,73 @@ fn load_custom(path:&Path)->Result<generate::custom::CustomEntry,String>{
     let e=serde_json::from_slice(&fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
     generate::custom::verify_entry(&e)?;Ok(e)
 }
+fn load_premium(path:&Path)->Result<generate::sudoku::Premium,String>{
+    let p=serde_json::from_slice(&fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+    generate::sudoku::verify(&p)?;Ok(p)
+}
 fn run(a:&[String])->Result<(),String>{
     let a:Vec<_>=a.iter().map(String::as_str).collect();
     match a.as_slice(){
         ["qualify",genre,seed,count,workers,dir]=>{
             qualify::run(genre,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?,usize::try_from(number(workers)?).map_err(|_|"workers overflow")?,Path::new(dir))?;
+        }
+        ["sudoku-premium",tier,seed,count,budget,dir]=>{
+            let tier=grade::SudokuTier::parse(tier)?;
+            let n=|s:&str|usize::try_from(number(s)?).map_err(|_|"integer overflow".to_string());
+            let (entries,report)=generate::sudoku::batch(tier,number(seed)?,n(count)?,n(budget)?)?;
+            let dir=Path::new(dir);fs::create_dir(dir).map_err(|e|format!("output directory must be new: {e}"))?;
+            for(i,e)in entries.iter().enumerate(){
+                let name=format!("{:05}",i+1);
+                write_new(&dir.join(format!("{name}.json")),&json(e)?)?;
+                write_new(&dir.join(format!("{name}.svg")),&render::svg(&e.entry.puzzle,false)?)?;
+                write_new(&dir.join(format!("{name}-solution.svg")),&render::svg(&e.entry.puzzle,true)?)?;
+            }
+            println!("{}",json(&report)?);
+        }
+        ["sudoku-guide",path,out]=>{
+            let p=load_premium(Path::new(path))?;
+            write_new(Path::new(out),&generate::sudoku::guide(&p)?)?;
+        }
+        ["pack-sudoku",dir,out]=>{
+            let mut entries=vec![];let mut seen=std::collections::HashSet::new();
+            for(i,path)in pack_files(dir)?.iter().enumerate(){
+                let e=load_premium(path)?;
+                if !seen.insert(e.entry.canonical.clone()){return Err("duplicate premium Sudoku".into());}
+                let name=format!("{:05}",i+1);
+                entries.push((format!("{name}.json"),json(&e)?.into_bytes()));
+                entries.push((format!("{name}-guide.md"),generate::sudoku::guide(&e)?.into_bytes()));
+                for(suffix,sol)in [("",false),("-solution",true)]{
+                    entries.push((format!("{name}{suffix}.svg"),render::svg(&e.entry.puzzle,sol)?.into_bytes()));
+                    let trim=render::pdf::Trim::SIX_NINE;
+                    let page=render::pdf::sudoku_edition_page(&e.entry.puzzle,sol,trim,i+1,e.quality.tier.name())?;
+                    entries.push((format!("{name}{suffix}.pdf"),render::pdf::document(trim,&[page])?));
+                }
+            }
+            write_bytes(Path::new(out),&render::archive::zip(&entries)?)?;
+        }
+        ["book-sudoku",dir,title,trim,out]=>{
+            let trim=match *trim{"6x9"=>render::pdf::Trim::SIX_NINE,"letter"=>render::pdf::Trim::LETTER,_=>return Err("unknown trim".into())};
+            let mut puzzles=vec![];let mut seen=std::collections::HashSet::new();
+            for path in pack_files(dir)?{
+                let p=load_premium(&path)?;
+                if !seen.insert(p.entry.canonical.clone()){return Err("duplicate premium Sudoku".into());}
+                puzzles.push(p);
+            }
+            puzzles.sort_by_key(|e|(e.quality.tier,e.entry.grade.score,e.entry.canonical.clone()));
+            let mut pages=vec![render::pdf::title_page(trim,title,"Classic Sudoku - five technique-based difficulty levels.")?,
+                render::pdf::sudoku_instructions(trim)?];
+            for(i,e)in puzzles.iter().enumerate(){pages.push(render::pdf::sudoku_edition_page(&e.entry.puzzle,false,trim,i+1,e.quality.tier.name())?);}
+            pages.push(render::pdf::title_page(trim,"Solutions","All puzzles independently checked for a unique solution.")?);
+            for(i,e)in puzzles.iter().enumerate(){pages.push(render::pdf::sudoku_edition_page(&e.entry.puzzle,true,trim,i+1,e.quality.tier.name())?);}
+            write_bytes(Path::new(out),&render::pdf::document(trim,&pages)?)?;
+        }
+        ["verify-sudoku",path]=>{
+            let p:generate::sudoku::Premium=serde_json::from_slice(&fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+            generate::sudoku::verify(&p)?;println!("valid premium Sudoku, checked proof, trace and structural metrics");
+        }
+        ["sudoku-quality",path]=>{
+            let p=load(path)?;let Puzzle::NumberPlacement{givens}=&p else{return Err("not Sudoku".into());};
+            p.certify()?;println!("{}",json(&generate::sudoku::quality(givens,&grade::grade(&p)?)?)?);
         }
         ["generate",genre,seed,count,workers,dir]=>{
             let entries=generate::batch(genre,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?,usize::try_from(number(workers)?).map_err(|_|"workers overflow")?)?;
@@ -173,7 +235,7 @@ fn run(a:&[String])->Result<(),String>{
             let m=rules::parse(&fs::read_to_string(path).map_err(|e|e.to_string())?)?;
             println!("{}",json(&solver::count(&m,&vec![0;m.cells],2)?)?);
         }
-        _=>return Err("usage: puzzlefoundry qualify number|picture SEED COUNT WORKERS NEW_DIR | generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | prove-cdcl FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | reserve-purchase ROOT ID RECORDS_DIR | feed-custom ROOT CUSTOMER YYYY-MM-DD FILE | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
+        _=>return Err("usage: puzzlefoundry sudoku-premium TIER SEED COUNT BUDGET NEW_DIR | verify-sudoku FILE | sudoku-guide FILE NEW_MD | pack-sudoku DIR NEW_ZIP | book-sudoku DIR TITLE TRIM NEW_PDF | sudoku-quality FILE | qualify number|picture SEED COUNT WORKERS NEW_DIR | generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | prove-cdcl FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | reserve-purchase ROOT ID RECORDS_DIR | feed-custom ROOT CUSTOMER YYYY-MM-DD FILE | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
     }Ok(())
 }
 fn main(){if let Err(e)=run(&std::env::args().skip(1).collect::<Vec<_>>()){eprintln!("{e}");std::process::exit(2);}}
