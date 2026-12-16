@@ -28,6 +28,35 @@ fn read_record(path:&Path)->Result<serde_json::Value,String>{
 }
 fn record_key(raw:&serde_json::Value,verify:bool)->Result<(String,String),String>{
     let stored=raw.get("canonical").and_then(|v|v.as_str()).ok_or("missing canonical key")?.to_owned();
+    match raw.get("schema").and_then(|v|v.as_str()){
+        Some("puzzlefoundry-nonogram-premium-v1")=>{
+            let p:generate::nonogram::Premium=serde_json::from_value(raw.clone()).map_err(err)?;
+            if verify{generate::nonogram::verify(&p)?;}
+            let current=generate::nonogram::canonical(p.puzzle.clues.rows.len(),p.puzzle.clues.cols.len(),&p.proof.solution);
+            if current!=stored{return Err("nonogram canonical mismatch".into());}
+            return Ok((stored,current));
+        },
+        Some("puzzlefoundry-killer-v1")=>{
+            let p:generate::killer::Premium=serde_json::from_value(raw.clone()).map_err(err)?;
+            if verify{generate::killer::verify(&p)?;}
+            let current=generate::killer::canonical(&p.cages);
+            if current!=stored{return Err("killer canonical mismatch".into());}
+            return Ok((stored,current));
+        },
+        Some("puzzlefoundry-physical-v1")=>{
+            let p:generate::premium::Entry=serde_json::from_value(raw.clone()).map_err(err)?;
+            generate::premium::verify(&p)?;
+            return Ok((stored,p.canonical));
+        },
+        _=>{}
+    }
+    if raw.get("quality").and_then(|q|q.get("schema")).and_then(|v|v.as_str())==Some("puzzlefoundry-sudoku-quality-v1"){
+        let p:generate::sudoku::Premium=serde_json::from_value(raw.clone()).map_err(err)?;
+        if verify{generate::sudoku::verify(&p)?;}
+        let current=p.entry.puzzle.canonical()?;
+        if current!=stored{return Err("premium Sudoku canonical mismatch".into());}
+        return Ok((stored,current));
+    }
     if raw.get("puzzle").and_then(|p|p.get("genre")).is_some(){
         let p:genres::Puzzle=serde_json::from_value(raw["puzzle"].clone()).map_err(err)?;
         let current=p.canonical()?;
