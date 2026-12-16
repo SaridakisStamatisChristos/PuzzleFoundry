@@ -66,6 +66,7 @@ pub fn rule_lines(p:&CustomPuzzle,max_chars:usize)->Result<Vec<String>,String>{
 fn xml(s:&str)->String{s.replace('&',"&amp;").replace('<',"&lt;").replace('>',"&gt;")}
 pub fn svg(p:&CustomPuzzle,proof:&UniqueProof,solution:bool)->Result<String,String>{
     p.verify(proof)?;
+    if let Some(svg)=crate::formats::svg(p,proof,solution){return Ok(svg);}
     let lines=if solution{vec![]}else{rule_lines(p,90)?};
     let step=36;let x0=45;let y0=70;
     let width=(x0+p.width*step+30).max(760);

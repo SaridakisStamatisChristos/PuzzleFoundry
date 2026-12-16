@@ -60,6 +60,12 @@ jobs:
       - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant bridges-8 7 bridges.json
       - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom bridges.json
       - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom knight-path.json knight-path.pdf
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant kakuro-4 7 kakuro.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- render-custom kakuro.json kakuro.svg
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom kakuro.json kakuro.pdf
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant star-battle-5 7 star-battle.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- render-custom star-battle.json star-battle.svg
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom star-battle.json star-battle.pdf
       - name: Validate archive and PDF structure
         shell: bash
         run: python3 -c "import zipfile; z=zipfile.ZipFile('picture.zip'); assert z.testzip() is None and len(z.namelist()) == 10; import json; assert 'proof' in json.loads(z.read('00001.json')); assert open('book.pdf','rb').read().startswith(b'%PDF-1.4')"

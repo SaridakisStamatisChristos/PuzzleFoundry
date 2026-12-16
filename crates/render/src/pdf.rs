@@ -12,7 +12,7 @@ impl Trim{
 fn escaped(s:&str)->String{
     s.chars().map(|c|if c.is_ascii_graphic()||c==' '{c}else{'?'}).fold(String::new(),|mut a,c|{if matches!(c,'(' | ')' | '\\'){a.push('\\');}a.push(c);a})
 }
-fn label(s:&mut String,x:f64,y:f64,size:f64,t:&str){
+pub(crate) fn label(s:&mut String,x:f64,y:f64,size:f64,t:&str){
     let _=writeln!(s,"BT /F1 {size:.2} Tf 1 0 0 1 {x:.2} {y:.2} Tm ({}) Tj ET",escaped(t));
 }
 pub fn title_page(trim:Trim,title:&str,subtitle:&str)->Result<String,String>{
@@ -98,6 +98,7 @@ pub fn custom_pages(p:&genres::custom::CustomPuzzle,proof:&solver::sat::UniquePr
     p.verify(proof)?;
     if !trim.valid(){return Err("invalid trim".into());}
     let (w,h)=(trim.width as f64,trim.height as f64);
+    if let Some(page)=crate::formats::pdf(p,proof,solution,w,h,index){return Ok(vec![page]);}
     let step=((w-100.0)/p.width as f64).min((h-120.0)/p.height as f64).min(42.0);
     if step<8.0{return Err("trim too small for custom grid".into());}
     let x0=(w-p.width as f64*step)/2.0;let y0=h-75.0;

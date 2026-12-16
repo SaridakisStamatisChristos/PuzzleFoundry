@@ -94,3 +94,6 @@
 ## Conventional clue-only formats (CI pending)
 - Previous checkpoint 7285dfc passed Linux, Windows and macOS (runs 49806767833, 49806756545).
 - Added conventional blocked 4x4 Kakuro (six runs, exact distinct-sum tuples, no white-cell givens), and 5x5 one-star-per-row/column/connected-region Star Battle (no givens, king-neighbor exclusion). Bounded randomized generation with known feasible fallback; exact enumeration, trace replay and independent guided RUP verification mandatory. Not a large-format catalogue or uniform sampler. Small layout recognition verifies exact models, not only names.
+
+## Native clue-only publishing (CI pending)
+- Recognized Kakuro and Star Battle rules now produce single-page vector SVG/PDF editions (black split clue cells and irregular regions/star glyphs); no answer values in puzzle views. All other models retain explicit rule sheets. Render smoke and no-hidden-digit tests added. Native browser editing not yet specialized.
