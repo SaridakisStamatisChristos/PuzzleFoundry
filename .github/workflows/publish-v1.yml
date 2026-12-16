@@ -1,0 +1,51 @@
+name: Publish PuzzleFoundry v1.0.0
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-v1.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      QUALIFIED_MERGE: '5240c2ce8d3559dc75e4df07c42f04cb83b2d551'
+      QUALIFIED_HEAD: '23aa74d5afcf62afe985bc16a55f1b89f5473948'
+      QUALIFIED_TREE: '0c51383aa921c7b4c4b6165d6c702ce622d02596'
+      RELEASE_TAG: v1.0.0
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify release-only commit and immutable qualification
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = "$QUALIFIED_MERGE"
+          test "$(git rev-parse "$QUALIFIED_MERGE^{tree}")" = "$QUALIFIED_TREE"
+          test "$(git rev-parse "$QUALIFIED_HEAD^{tree}")" = "$QUALIFIED_TREE"
+          test "$(git diff --name-only "$QUALIFIED_MERGE" HEAD)" = "$(printf '%s\n' .github/workflows/publish-v1.yml RELEASE-v1.0.0.md)"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/49904683552" > qualification.json
+          python3 -c 'import json,os; r=json.load(open("qualification.json")); assert r["head_sha"]==os.environ["QUALIFIED_HEAD"] and r["status"]=="completed" and r["conclusion"]=="success"'
+      - name: Publish versioned release
+        shell: bash
+        run: |
+          set -euo pipefail
+          existing="$(git ls-remote --tags origin "refs/tags/$RELEASE_TAG" "refs/tags/$RELEASE_TAG^{}")"
+          if [ -n "$existing" ]; then
+            git fetch --no-tags origin "refs/tags/$RELEASE_TAG:refs/tags/$RELEASE_TAG"
+            test "$(git rev-parse "$RELEASE_TAG^{commit}")" = "$GITHUB_SHA"
+          fi
+          if ! gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "PuzzleFoundry v1.0.0 — Industrial Edition" --notes-file RELEASE-v1.0.0.md --latest
+          fi
+          gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name | grep -Fx "$RELEASE_TAG"
+          gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json tagName,isDraft,isPrerelease,url
