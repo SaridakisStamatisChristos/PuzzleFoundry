@@ -169,3 +169,39 @@ pub fn custom_pages(p:&genres::custom::CustomPuzzle,proof:&solver::sat::UniquePr
     }
     Ok(pages)
 }
+
+pub fn sudoku_edition_page(p:&Puzzle,solution:bool,trim:Trim,index:usize,tier:&str)->Result<String,String>{
+    if !matches!(p,Puzzle::NumberPlacement{..})||!matches!(tier,"beginner"|"easy"|"medium"|"hard"|"expert"){return Err("invalid premium Sudoku page".into());}
+    let mut page=puzzle_page(p,solution,trim,index)?;
+    label(&mut page,36.0,trim.height as f64-62.0,10.0,&format!("Difficulty: {tier}"));
+    if !solution{label(&mut page,36.0,48.0,9.0,"Pencil marks and notes:");}
+    Ok(page)
+}
+pub fn sudoku_instructions(trim:Trim)->Result<String,String>{
+    if !trim.valid(){return Err("invalid trim".into());}
+    let mut page=String::new();
+    label(&mut page,36.0,trim.height as f64-58.0,16.0,"How to solve");
+    let rows=["Fill every blank with a digit from 1 to 9.",
+      "Each row, column and outlined 3x3 box uses every digit once.",
+      "Pencil in possible digits and eliminate them logically.",
+      "Beginner: a cell has one possible digit.",
+      "Easy: a digit has just one place in a unit.",
+      "Medium: intersecting units or subsets exclude candidates.",
+      "Hard: fish or wing patterns eliminate candidates.",
+      "Expert: signed implication chains prove a candidate.",
+      "The levels describe this edition's deduction method,",
+      "not a guarantee of how long a human will take.",
+      "Check the solutions only after attempting the puzzle."];
+    let max_chars=((trim.width as f64-72.0)/5.5)as usize;
+    let mut y=trim.height as f64-90.0;
+    for row in rows{
+        let mut line=String::new();
+        for word in row.split_whitespace(){
+            if !line.is_empty()&&line.len()+word.len()+1>max_chars{label(&mut page,36.0,y,10.0,&line);line.clear();y-=16.0;}
+            if !line.is_empty(){line.push(' ');}line.push_str(word);
+        }
+        if !line.is_empty(){label(&mut page,36.0,y,10.0,&line);y-=20.0;}
+    }
+    if y<24.0{return Err("trim too small for Sudoku instructions".into());}
+    Ok(page)
+}

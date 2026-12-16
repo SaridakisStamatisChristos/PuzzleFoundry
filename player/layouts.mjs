@@ -82,7 +82,30 @@ export function deriveAux(l,values,givens){
   });
   return values;
 }
+export function killerLayout(p){
+  if(p.width!==9||p.height!==9||p.order!==9||p.givens.some(v=>v!==0)||p.rules.length<27||(p.rules.length-27)%3)return null;
+  const rules=[],cages=[],membership=Array(81).fill(-1),labels={};
+  for(let i=0;i<9;i++){
+    for(const cells of [range(9).map(j=>9*i+j),range(9).map(j=>9*j+i),range(9).map(j=>27*Math.floor(i/3)+3*(i%3)+9*Math.floor(j/3)+j%3)])rules.push({AllDifferent:cells});
+  }
+  let prev=-1,total=0;
+  for(let j=27;j<p.rules.length;j+=3){
+    const c=p.rules[j+1]?.Sum;
+    if(!c||!Array.isArray(c.cells)||c.cells.length<2||c.cells.length>4||c.cells.some((i,k)=>!Number.isInteger(i)||i<0||i>80||membership[i]!==-1||(k&&i<=c.cells[k-1]))||c.cells[0]<=prev)return null;
+    const seen=new Set([c.cells[0]]),queue=[c.cells[0]];
+    for(let k=0;k<queue.length;k++)for(const b of c.cells){const a=queue[k];if(Math.abs(a%9-b%9)+Math.abs(Math.floor(a/9)-Math.floor(b/9))===1&&!seen.has(b)){seen.add(b);queue.push(b);}}
+    if(seen.size!==c.cells.length)return null;
+    const ts=tuples(c.cells.length,c.target);
+    if(!ts.length)return null;
+    rules.push({AllDifferent:c.cells},sum(c.cells,c.target),table(c.cells,ts));
+    prev=c.cells[0];total+=c.target;labels[prev]=c.target;
+    for(const i of c.cells)membership[i]=cages.length;cages.push(c);
+  }
+  if(total!==405||membership.includes(-1)||!same(p.rules,rules))return null;
+  return {type:"killer",membership,labels,cages};
+}
 export function layoutFor(p){
+  if(p.kind==='custom'){const killer=killerLayout(p);if(killer)return killer;}
   if(p.kind!=="custom")return null;
   if(p.physical)return physicalLayout(p);
   const fleet=fleetLayout(p);if(fleet)return fleet;
@@ -135,6 +158,7 @@ export function layoutFor(p){
   return null;
 }
 export function nativeRules(l,p){
+  if(l.type==="killer")return ["Use each digit 1–9 once per row, column and 3×3 box. Each dashed cage must sum to its printed clue, with no repeated digits."];
   if(l.physical)return physicalRules(l);
   if(l.type==="ships"){
     const coord=i=>"R"+(Math.floor(i/4)+1)+"C"+(i%4+1);

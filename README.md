@@ -91,3 +91,15 @@ Larger clue-only configurations: `kakuro-7` (connected 7x7 staircase) and `star-
 
 ## Premium physical puzzles
 See [physical puzzle campaign](docs/PHYSICAL.md).
+
+## Premium Sudoku
+
+See [Premium Sudoku](docs/SUDOKU.md).
+
+## Premium Nonograms
+
+See [Premium Nonograms](docs/NONOGRAM.md).
+
+## Premium Killer Sudoku
+
+See [Killer Sudoku](docs/KILLER.md). Medium and hard qualification pending.
