@@ -20,3 +20,6 @@ assert(check(graph,[2,2,2]));assert(!check(graph,[2,1,2]));assert(!check(graph,[
 
 import {graphLayout,layoutFor} from "./layouts.mjs";
 for(const name of ["loop-3","knight-path","king-path"]){const l=graphLayout(name);const raw={name,width:l.edges.length,height:1,givens:Array(l.edges.length).fill(0),model:{order:2,cells:l.edges.length,rules:l.rules}};assert.equal(layoutFor(normalize(raw)).type,"graph");raw.model.rules.pop();assert.equal(layoutFor(normalize(raw)),null);}
+
+import {deriveAux} from "./layouts.mjs";
+assert.deepEqual(deriveAux({type:"bridges",edges:[[0,1],[1,2]]},[2,0,...Array(10).fill(0)],Array(12).fill(0)).slice(10),[2,0]);

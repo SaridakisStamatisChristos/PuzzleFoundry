@@ -32,8 +32,57 @@ export function graphLayout(name){
   if(start===null)rules.push(sum(range(edges.length),edges.length+8));
   return {type:"graph",width,height,start,end,edges,rules};
 }
+export const ISLANDS=[[0,0],[2,0],[4,0],[4,2],[4,4],[2,4],[0,4],[0,2]];
+export const LINKS=[[0,1],[1,2],[2,3],[3,4],[4,5],[5,6],[6,7],[7,0],[1,5],[3,7]];
+export function fleetLayout(p){
+  if(p.width===8&&p.height===5&&p.order===2){
+    const edges=[],rules=[];
+    for(let a=0;a<16;a++)for(let b=a+1;b<16;b++)
+      if(Math.abs(Math.floor(a/4)-Math.floor(b/4))+Math.abs(a%4-b%4)===1)edges.push([a,b]);
+    edges.forEach(([a,b],j)=>rules.push(table([a,b,16+j],[[1,1,1],[1,2,1],[2,1,1],[2,2,2]])));
+    rules.push(sum(range(16),20),sum(range(24).map(i=>16+i),25));
+    for(let a=0;a<16;a++)for(let b=a+1;b<16;b++)
+      if(Math.abs(Math.floor(a/4)-Math.floor(b/4))===1&&Math.abs(a%4-b%4)===1)
+        rules.push(table([a,b],[[1,1],[1,2],[2,1]]));
+    const clues=[];
+    for(let i=0;i<4;i++)for(const cells of [range(4).map(j=>i*4+j),range(4).map(j=>j*4+i)]){
+      const target=p.rules[rules.length]?.Sum?.target;
+      if(!Number.isInteger(target)||target<4||target>8)return null;
+      clues.push(target-4);rules.push(sum(cells,target));
+    }
+    if(clues.filter((_,i)=>i%2===0).reduce((a,b)=>a+b,0)!==4||clues.filter((_,i)=>i%2===1).reduce((a,b)=>a+b,0)!==4)return null;
+    if(same(p.rules,rules))return {type:"ships",width:4,height:4,primary:16,edges,clues};
+  }
+  if(p.width===10&&p.height===2&&p.order===3){
+    const rules=range(10).map(i=>table([i,10+i],[[1,1],[2,2],[3,2]])),clues=[];
+    for(let v=0;v<8;v++){
+      const cells=range(10).filter(i=>LINKS[i].includes(v)),target=p.rules[10+v]?.Sum?.target,degree=target-cells.length;
+      if(!Number.isInteger(degree)||degree<1||degree>2*cells.length)return null;
+      clues.push(degree);rules.push(sum(cells,target));
+    }
+    rules.push(table([18,19],[[1,1],[1,2],[2,1]]));
+    const edges=[];
+    for(let a=0;a<10;a++)for(let b=a+1;b<10;b++)if(LINKS[a].some(v=>LINKS[b].includes(v)))edges.push([10+a,10+b]);
+    rules.push({Connected:{cells:range(10).map(i=>10+i),edges,value:2}});
+    if(same(p.rules,rules))return {type:"bridges",width:5,height:5,primary:10,edges:LINKS,clues};
+  }
+  return null;
+}
+// Derive hidden variables from visible input only, never the witness.
+// Fixed auxiliary givens remain fixed so independent rule checking rejects conflicts.
+export function deriveAux(l,values,givens){
+  if(l?.type==="ships")l.edges.forEach(([a,b],j)=>{
+    const i=16+j;
+    values[i]=givens[i]||(values[a]===1||values[b]===1?1:values[a]===2&&values[b]===2?2:0);
+  });
+  if(l?.type==="bridges")l.edges.forEach((_,j)=>{
+    const i=10+j;values[i]=givens[i]||(values[j]===0?0:values[j]===1?1:2);
+  });
+  return values;
+}
 export function layoutFor(p){
   if(p.kind!=="custom")return null;
+  const fleet=fleetLayout(p);if(fleet)return fleet;
   const graph=graphLayout(p.title);
   if(graph&&p.order===2&&p.givens.length===graph.edges.length&&same(p.rules,graph.rules))return graph;
   const n=p.width;
@@ -82,7 +131,15 @@ export function layoutFor(p){
   }
   return null;
 }
-export function nativeRules(l){
+export function nativeRules(l,p){
+  if(l.type==="ships"){
+    const coord=i=>"R"+(Math.floor(i/4)+1)+"C"+(i%4+1);
+    const out=["Place one two-cell ship and two single-cell ships. Ships may not touch, including diagonally. Use row and column counts. Mark all other cells water."];
+    l.edges.forEach(([a,b],j)=>{if(p.givens[16+j])out.push(coord(a)+" and "+coord(b)+(p.givens[16+j]===2?" must both be ship cells.":" cannot both be ship cells."));});
+    return out;
+  }
+  if(l.type==="bridges")return ["Join all islands with zero, one or two bridges between nearest neighbors, without crossing. Island numbers give total bridge counts. Mark all links.","Fixed link counts and active-only clues are shown on the link buttons."];
+
   if(l.type==="kakuro")return ["Use digits 1–9 without repetition in each run. Upper clue = sum to the right; lower clue = sum down."];
   if(l.type==="star")return ["Place one star per row, column and outlined region. Stars cannot touch even diagonally. Mark every other cell empty."];
   return [l.start===null?"Select a single closed eight-edge loop.":"Select a path visiting every vertex exactly once, from S to E.","Solid links are selected, dashed links excluded; mark all links. Fixed clues cannot be edited."];

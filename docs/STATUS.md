@@ -126,3 +126,6 @@
 
 ## Native fleet and bridge publishing (CI pending)
 - Shared exact rule constructors/recognizers for ships-4 and bridges-8; generator semantics preserved. Single-page native vector diagrams display fleet row/column counts, known ship/water cells and auxiliary border clues; bridge islands, degree labels, known multiplicities and active-only clues. Unknown witness values remain hidden. Native browser still uses generic rule editor for these two presets. Added SVG/PDF smoke gates and instruction wrapping; visual vendor approval not claimed.
+
+## Native fleet and bridge browser editor (CI pending)
+- Exact model recognition, native 4x4 ship cells and margins, island-degree graph and editable bridge-count links. Auxiliary variables derived deterministically from visible player inputs, with fixed auxiliary clues preserved and explicit in rules/link labels. Full independent browser rule validator remains authoritative. Cross-language smoke tests reconstruct hidden variables from checked witness and reject incomplete input. Larger-layout checkpoint 650bc24 passed catalogue (27 configs, 81 puzzles), regular matrix, storefront and commerce; no interactive DOM automation claim.
