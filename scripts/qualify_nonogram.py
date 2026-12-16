@@ -6,7 +6,7 @@ def check(root,n,tier,count):
     assert len(records)==count
     report=json.loads((root/"report.json").read_text())
     assert report["accepted"]==count
-    keys=set();themes=Counter();tiers=Counter()
+    keys=set();themes=Counter();tiers=Counter();expert=[]
     with zipfile.ZipFile(root/"puzzles.zip") as z:
         assert len(z.namelist())==6*count and z.testzip() is None
         for path in records:
@@ -18,6 +18,22 @@ def check(root,n,tier,count):
             assert tier=="any" or q["tier"]==tier
             assert q["template_agreement_per_mille"]>=880 and q["components"]<=3
             assert e["canonical"] not in keys;keys.add(e["canonical"])
+            if tier=="expert":
+                bits=proof["solution"]
+                for other in expert:
+                    distances=[]
+                    for transpose in (False,True):
+                        for fy in (False,True):
+                            for fx in (False,True):
+                                distance=0
+                                for r in range(n):
+                                    for c in range(n):
+                                        y=n-1-r if fy else r;x=n-1-c if fx else c
+                                        if transpose:y,x=x,y
+                                        distance+=bits[r*n+c]!=other[y*n+x]
+                                distances.append(distance)
+                    assert min(distances)>=3,"near-duplicate expert artwork"
+                expert.append(bits)
             themes[e["art"]["theme"]]+=1;tiers[q["tier"]]+=1
             assert json.loads(z.read(path.name))==e
             assert "## Deduction guide" in z.read(path.stem+"-guide.md").decode()

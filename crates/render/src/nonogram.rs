@@ -20,7 +20,7 @@ pub fn svg(p:&Picture,t:&Trace,solution:bool)->Result<String,String>{
 }
 pub fn page(p:&Picture,t:&Trace,solution:bool,trim:Trim,index:usize,tier:&str,theme:&str)->Result<String,String>{
     nonogram::verify(p,t)?;
-    if !matches!(tier,"beginner"|"easy"|"medium"|"hard"|"expert")||theme.len()>30||!theme.bytes().all(|b|b.is_ascii_lowercase()){return Err("invalid edition label".into());}
+    if !matches!(tier,"beginner"|"easy"|"medium"|"hard"|"expert")||theme.len()>30||!theme.bytes().all(|b|b.is_ascii_lowercase()||b==b'-'){return Err("invalid edition label".into());}
     let(h,w,l,u)=geometry(p);
     let(sw,sh)=(trim.width as f64,trim.height as f64);
     let step=((sw-56.0)/(w+l)as f64).min((sh-130.0)/(h+u)as f64).min(30.0);

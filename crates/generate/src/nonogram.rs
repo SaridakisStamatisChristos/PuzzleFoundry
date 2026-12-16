@@ -11,6 +11,13 @@ impl Tier{
     pub fn parse(s:&str)->Result<Self,String>{match s{"beginner"=>Ok(Self::Beginner),"easy"=>Ok(Self::Easy),"medium"=>Ok(Self::Medium),"hard"=>Ok(Self::Hard),"expert"=>Ok(Self::Expert),_=>Err("unknown Nonogram tier".into())}}
     pub fn name(self)->&'static str{match self{Self::Beginner=>"beginner",Self::Easy=>"easy",Self::Medium=>"medium",Self::Hard=>"hard",Self::Expert=>"expert"}}
 }
+// Two search-discovered abstract artwork seeds. These are explicit
+// curated starting images, not a pre-generated catalogue or a hidden fallback.
+// Each varied candidate must independently satisfy the same expert gates.
+pub const EXPERT_THEMES:[&str;2]=["abstract-orb","abstract-mosaic"];
+const ORB:&str=concat!("0000010000","1001110000","0110111100","0111111100","0111111000","0111110100","0111111100","0011111000","0000000010","0000000010");
+const MOSAIC:&str=concat!("0010100000","0011110010","0111001110","0111001110","1110111100","0011111100","0011110010","0011110010","0111001110","0001000000");
+fn expert_theme(theme:&str)->bool{EXPERT_THEMES.contains(&theme)}
 pub const THEMES:[&str;12]=["cat","fish","butterfly","sailboat","rocket","car","house","tree","mountain","heart","diamond","mushroom"];
 #[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
 pub struct Art{pub theme:String,pub template:Vec<u8>,pub changed_pixels:usize}
@@ -61,6 +68,11 @@ fn shape(theme:&str,x:f64,y:f64)->bool{
     }
 }
 pub fn artwork(theme:&str,h:usize,w:usize,seed:u64)->Result<Vec<u8>,String>{
+    if expert_theme(theme){
+        if h!=10||w!=10{return Err("abstract expert seeds require 10x10".into());}
+        let source=if theme=="abstract-orb"{ORB}else{MOSAIC};
+        return Ok(source.bytes().map(|b|b-b'0').collect());
+    }
     if !THEMES.contains(&theme)||!(5..=50).contains(&h)||!(5..=50).contains(&w){return Err("invalid artwork theme or dimensions".into());}
     let mut rng=Rng::new(seed);
     let dx=(rng.next_u64()%9)as f64/100.0-0.04;let dy=(rng.next_u64()%9)as f64/100.0-0.04;
@@ -104,6 +116,21 @@ pub fn canonical(h:usize,w:usize,bits:&[u8])->String{
             }}keys.push(s);
         }}
     }keys.into_iter().min().unwrap()
+}
+fn orbit_distance(h:usize,w:usize,a:&[u8],b:&[u8])->usize{
+    let mut best=h*w;
+    for transpose in [false,true]{
+        if transpose&&h!=w{continue;}
+        for fy in [false,true]{for fx in [false,true]{
+            let mut dist=0;
+            for r in 0..h{for c in 0..w{
+                let y=if fy{h-1-r}else{r};let x=if fx{w-1-c}else{c};
+                let(y,x)=if transpose{(x,y)}else{(y,x)};
+                dist+=usize::from(a[r*w+c]!=b[y*w+x]);
+            }}
+            best=best.min(dist);
+        }}
+    }best
 }
 fn tier(t:&logic::Trace)->Option<Tier>{
     if !t.solved{return None;}
@@ -150,7 +177,16 @@ fn candidate(theme:&str,h:usize,w:usize,seed:u64,target:Option<Tier>)->Result<Op
     let template=artwork(theme,h,w,seed)?;
     let max=(h*w*12/100).max(1);
     let strength=match target{Some(Tier::Beginner)=>0,Some(Tier::Easy)=>seed as usize%(max/3+1),_=>seed as usize%(max+1)};
-    let bits=perturb(h,w,&template,seed,strength);
+    let bits=if expert_theme(theme){
+        // Vary interior and boundary pixels around a structurally difficult
+        // seed, unlike the boundary-only silhouette mutation. The zero-edit
+        // case is allowed, but duplicate keys are always rejected.
+        let mut rng=Rng::new(seed^0x2d358dccaa6c78a5);let mut out=template.clone();
+        let edits=(seed/2%7)as usize;
+        let mut ids:Vec<_>=(0..h*w).collect();rng.shuffle(&mut ids);
+        for i in ids.into_iter().take(edits){out[i]^=1;}
+        out
+    }else{perturb(h,w,&template,seed,strength)};
     if !shape_ok(h,w,&bits,&template){return Ok(None);}
     let p=logic::from_cells(h,w,&bits)?;
     let level=match target{Some(Tier::Beginner|Tier::Easy|Tier::Medium)=>0,Some(Tier::Hard)=>1,_=>2};
@@ -191,13 +227,21 @@ pub fn verify(e:&Premium)->Result<(),String>{
 #[derive(Debug,Serialize)]
 pub struct Report{pub attempted:usize,pub rejected:usize,pub duplicates:usize,pub accepted:usize}
 pub fn batch(theme:&str,h:usize,w:usize,seed:u64,target:Option<Tier>,count:usize,budget:usize)->Result<(Vec<Premium>,Report),String>{
-    if (theme!="mixed"&&!THEMES.contains(&theme))||!(5..=50).contains(&h)||!(5..=50).contains(&w)||!(1..=1000).contains(&count)||!(count..=100_000).contains(&budget){return Err("invalid Nonogram generation request".into());}
+    if (theme!="mixed"&&!THEMES.contains(&theme)&&!expert_theme(theme))||expert_theme(theme)&&(h!=10||w!=10)||!(5..=50).contains(&h)||!(5..=50).contains(&w)||!(1..=1000).contains(&count)||!(count..=100_000).contains(&budget){return Err("invalid Nonogram generation request".into());}
     let mut r=Report{attempted:0,rejected:0,duplicates:0,accepted:0};let mut out=vec![];let mut seen=HashSet::new();
     for i in 0..budget{
         r.attempted+=1;let s=seed.wrapping_add(i as u64);
-        let motif=if theme=="mixed"{THEMES[(s%THEMES.len()as u64)as usize]}else{theme};
+        let motif=if theme=="mixed"{
+            if target==Some(Tier::Expert)&&h==10&&w==10&&i%4!=3{EXPERT_THEMES[(s%2)as usize]}
+            else{THEMES[(s%THEMES.len()as u64)as usize]}
+        }else{theme};
         let Some(e)=candidate(motif,h,w,s,target)?else{r.rejected+=1;continue;};
         if !seen.insert(e.canonical.clone()){r.duplicates+=1;continue;}
+        // For expert editions, reject near copies even when their exact D4
+        // keys differ. Compare in all orientations, not just stored layout.
+        if target==Some(Tier::Expert)&&out.iter().any(|old:&Premium|orbit_distance(h,w,&old.proof.solution,&e.proof.solution)<3){
+            r.duplicates+=1;continue;
+        }
         verify(&e)?;out.push(e);r.accepted+=1;
         if out.len()==count{return Ok((out,r));}
     }
@@ -206,6 +250,17 @@ pub fn batch(theme:&str,h:usize,w:usize,seed:u64,target:Option<Tier>,count:usize
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn expert_seed_regressions(){
+        for theme in EXPERT_THEMES{
+            let bits=artwork(theme,10,10,0).unwrap();
+            let p=logic::from_cells(10,10,&bits).unwrap();
+            assert!(shape_ok(10,10,&bits,&bits));
+            assert!(!logic::deduce(&p,1).unwrap().solved);
+            let trace=logic::deduce(&p,2).unwrap();
+            assert_eq!(trace.solution,bits);assert_eq!(tier(&trace),Some(Tier::Expert));
+            logic::verify(&p,&trace).unwrap();
+        }
+    }
     #[test]fn procedural_and_replay(){
         for n in [5,15,50]{for theme in THEMES{
             let a=artwork(theme,n,n,7).unwrap();assert_eq!(a,artwork(theme,n,n,7).unwrap());assert_eq!(a.len(),n*n);
