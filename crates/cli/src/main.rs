@@ -1,5 +1,6 @@
 use std::{fs,path::Path};
 use genres::Puzzle;
+mod qualify;
 fn load(path:&str)->Result<Puzzle,String>{
     let raw=fs::read_to_string(path).map_err(|e|e.to_string())?;
     let v:serde_json::Value=serde_json::from_str(&raw).map_err(|e|e.to_string())?;
@@ -32,6 +33,9 @@ fn load_custom(path:&Path)->Result<generate::custom::CustomEntry,String>{
 fn run(a:&[String])->Result<(),String>{
     let a:Vec<_>=a.iter().map(String::as_str).collect();
     match a.as_slice(){
+        ["qualify",genre,seed,count,workers,dir]=>{
+            qualify::run(genre,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?,usize::try_from(number(workers)?).map_err(|_|"workers overflow")?,Path::new(dir))?;
+        }
         ["generate",genre,seed,count,workers,dir]=>{
             let entries=generate::batch(genre,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?,usize::try_from(number(workers)?).map_err(|_|"workers overflow")?)?;
             let dir=Path::new(dir);fs::create_dir(dir).map_err(|e|format!("output directory must be new: {e}"))?;
@@ -154,7 +158,7 @@ fn run(a:&[String])->Result<(),String>{
             let m=rules::parse(&fs::read_to_string(path).map_err(|e|e.to_string())?)?;
             println!("{}",json(&solver::count(&m,&vec![0;m.cells],2)?)?);
         }
-        _=>return Err("usage: puzzlefoundry generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | prove-cdcl FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
+        _=>return Err("usage: puzzlefoundry qualify number|picture SEED COUNT WORKERS NEW_DIR | generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | prove-cdcl FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
     }Ok(())
 }
 fn main(){if let Err(e)=run(&std::env::args().skip(1).collect::<Vec<_>>()){eprintln!("{e}");std::process::exit(2);}}

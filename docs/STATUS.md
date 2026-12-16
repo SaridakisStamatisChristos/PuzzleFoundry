@@ -63,3 +63,6 @@
 
 ## Graphical notation (CI pending)
 - Shared SVG/PDF vector overlays for connected region partitions, diagonals, sum cages, recognized two-cell arithmetic cages, nonoverlapping thermometers and path arrows. Overlays derive from actual constraints, not solely genre names; unsupported/overlapping patterns retain complete explicit rule sheets. Native blocked cross-sum and star-symbol/region presentation still missing. No external print acceptance claim.
+
+## Corpus qualification workflow (execution pending)
+- Ten deterministic non-overlapping seed shards: 5,000 number puzzles + 5,000 picture puzzles. Each accepted puzzle is independently recounted, graded, proof-produced and RUP-checked; evidence rows and completion summary are archived. Global aggregate rejects missing shards, incorrect counts, invalid seed intervals and repeated canonical keys. This verifies initial two genres only; no throughput claim or 10,000-puzzle result until the workflow finishes. Evidence rows summarize verification, not full proof payloads; reproduce from seeds to replay.

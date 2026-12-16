@@ -70,3 +70,6 @@ Classic Sudoku canonical keys are now versioned `number-v2` and cover band/stack
 Serve the repository with `python -m http.server 8000` and open `http://localhost:8000/player/`. Import generated JSON or try the built-in samples. No external API or automatic analytics. See [player documentation](player/README.md).
 
 Larger presets: diagonal-9, thermometer-9, killer-9, arrow-9, jigsaw-9, cage-arithmetic-6, cross-sum-6, star-placement-8. Existing small variants remain available. CDCL is now the default for publishing proofs, retaining the independent RUP checker and reference DPLL library.
+
+## Corpus qualification
+`cargo run --release -p puzzlefoundry -- qualify number 1000000 1000 2 evidence` generates, recounts, grades and checks uniqueness proofs for a shard. The 10,000-puzzle workflow aggregates five shards per initial genre and rejects global duplicates. See `.github/workflows/qualification.yml`.

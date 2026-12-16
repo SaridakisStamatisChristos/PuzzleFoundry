@@ -1,0 +1,48 @@
+name: 10000-puzzle qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/foundry-core]
+    paths:
+      - '.github/workflows/qualification.yml'
+permissions:
+  contents: read
+jobs:
+  shard:
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        genre: [number, picture]
+        shard: [1, 2, 3, 4, 5]
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.85.0 --profile minimal
+      - run: cargo +1.85.0 build --release -p puzzlefoundry
+      - name: Generate and verify shard
+        env:
+          GENRE: ${{ matrix.genre }}
+          SHARD: ${{ matrix.shard }}
+        run: target/release/puzzlefoundry qualify "$GENRE" "$((1000000 * SHARD))" 1000 2 evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qualification-${{ matrix.genre }}-${{ matrix.shard }}
+          path: evidence/
+          if-no-files-found: error
+  aggregate:
+    needs: shard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: qualification-*
+          path: evidence
+      - run: python3 scripts/aggregate_qualification.py evidence --count 1000 --shards 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: qualification-summary
+          path: qualification-summary.json
+          if-no-files-found: error
