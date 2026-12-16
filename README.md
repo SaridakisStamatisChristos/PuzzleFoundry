@@ -83,3 +83,6 @@ Initial fleet and bridge presets: `ships-4` (one domino and two singleton ships 
 Conventional clue-only presets: `kakuro-4` (black clue cells and distinct-digit runs) and `star-battle-5` (connected regions, one star per row/column/region, no touching). Neither inserts answer givens in playable cells. Bounded sampling can fall back to a known valid fixture; batch uniqueness remains mandatory.
 
 Full catalogue qualification: `python3 scripts/qualify_catalogue.py target/release/puzzlefoundry catalogue --count 3 --seed 7` after release build. This covers all 25 configurations, proof replay, archives, books and independent browser validation; no claim of cross-genre isomorphism detection.
+
+## Storefront and delivery
+A static catalogue is available in `site/` (serve repository root, then open /site/). Checkout is disabled by default; merchant-provided hosted links are optional. See [storefront setup](site/README.md) and [daily delivery](docs/DELIVERY.md). No live payment or fulfillment integration is configured.

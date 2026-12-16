@@ -108,3 +108,6 @@
 
 ## Mixed daily feed scheduling (CI pending)
 - Base/custom local publishing shares one deduplication ledger with legacy-key checking, proof replay and atomic per-customer delivery. UTC-date scheduler validates existing delivery manifests/proofs and retries canonical duplicate candidates using deterministic seeds. Added mixed ledger and twice-run CI smoke. No network dispatch or payment actions; private root and operator-managed schedule required. Cross-genre isomorphism detection remains outside this ledger's key semantics.
+
+## Static storefront (CI pending)
+- Local static catalogue with free player entry, four proposed product categories and strict operator-provided Stripe-hosted URL validation. No checkout enabled, no deployed site, no payment verification or fulfillment service. Tests reject malformed and lookalike domains. Commercial operation remains unqualified and requires actual merchant configuration and secure fulfillment.

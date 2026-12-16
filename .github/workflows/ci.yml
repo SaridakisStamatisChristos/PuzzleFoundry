@@ -77,6 +77,8 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then exe="$exe.exe"; fi
           python3 scripts/daily_feed.py "$exe" scheduled-deliveries examples/feed-customers.json --date 2026-12-16
           python3 scripts/daily_feed.py "$exe" scheduled-deliveries examples/feed-customers.json --date 2026-12-16
+      - run: node site/test.mjs
+      - run: node --check site/site.mjs
       - name: Validate archive and PDF structure
         shell: bash
         run: python3 -c "import zipfile; z=zipfile.ZipFile('picture.zip'); assert z.testzip() is None and len(z.namelist()) == 10; import json; assert 'proof' in json.loads(z.read('00001.json')); assert open('book.pdf','rb').read().startswith(b'%PDF-1.4')"
