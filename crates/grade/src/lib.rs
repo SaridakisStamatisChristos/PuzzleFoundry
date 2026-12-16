@@ -6,7 +6,7 @@ mod number;
 #[serde(rename_all="snake_case")]
 pub enum Action{Assign,Eliminate}
 impl Default for Action{fn default()->Self{Self::Assign}}
-#[derive(Clone,Debug,Serialize,Deserialize)]
+#[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
 pub struct Step{
     pub technique:String,pub cell:usize,pub value:u8,pub candidates:usize,
     #[serde(default)]pub action:Action,
@@ -15,7 +15,7 @@ pub struct Step{
     #[serde(default,skip_serializing_if="Vec::is_empty")]
     pub chain:Vec<i32>,
 }
-#[derive(Clone,Debug,Serialize,Deserialize)]
+#[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
 pub struct Grade{pub solved:bool,pub score:u32,pub difficulty:String,pub trace:Vec<Step>}
 pub fn grade(p:&Puzzle)->Result<Grade,String>{
     let mut trace=vec![];

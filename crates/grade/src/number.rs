@@ -184,6 +184,6 @@ pub fn replay(givens:&[u8],g:&super::Grade,solution:&[u8])->Result<(),String>{
     // Replay the deterministic named techniques too, so no supplied trace can
     // relabel an arbitrary witness-consistent move as a logical deduction.
     let mut fresh=vec![];
-    if !deduct(givens,&mut fresh)?||serde_json::to_value(fresh).map_err(|e|e.to_string())?!=serde_json::to_value(&g.trace).map_err(|e|e.to_string())?{return Err("deduction trace mismatch".into());}
+    if !deduct(givens,&mut fresh)?||fresh!=g.trace{return Err("deduction trace mismatch".into());}
     Ok(())
 }

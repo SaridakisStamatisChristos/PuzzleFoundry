@@ -100,7 +100,7 @@ pub fn verify(p:&Premium)->Result<(),String>{
     if cert.count!=1||p.entry.certificate.count!=1||cert.solution!=p.entry.certificate.solution||cert.solution!=p.proof.solution{return Err("witness mismatch".into());}
     p.entry.puzzle.verify_proof(&p.proof)?;
     let fresh=grade::grade(&p.entry.puzzle)?;
-    if serde_json::to_value(&fresh).map_err(|e|e.to_string())?!=serde_json::to_value(&p.entry.grade).map_err(|e|e.to_string())?{return Err("grade mismatch".into());}
+    if fresh!=p.entry.grade{return Err("grade mismatch".into());}
     grade::verify_sudoku_trace(givens,&fresh,&cert.solution)?;
     let q=quality(givens,&fresh)?;
     let(min,max)=bounds(q.tier);
