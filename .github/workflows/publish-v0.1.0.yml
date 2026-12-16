@@ -1,0 +1,71 @@
+name: Publish qualified v0.1.0
+on:
+  push:
+    branches: [release/publish-v0.1.0]
+    paths:
+      - '.github/workflows/publish-v0.1.0.yml'
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish exact qualified main revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          target=f7fcaf2ac22590e9a043bfa101fd8b9e63be4ac1
+          test "$(gh api "repos/$GH_REPO/git/commits/$target" --jq .tree.sha)" = "4d8413b88c83fec53f749adf302f69cd6f09f249"
+          test "$(gh api "repos/$GH_REPO/git/refs/heads/main" --jq .object.sha)" = "$target"
+          for id in 49823466214 49823465999 49823482878; do
+            test "$(gh api "repos/$GH_REPO/actions/runs/$id" --jq .conclusion)" = success
+            test "$(gh api "repos/$GH_REPO/actions/runs/$id" --jq .head_sha)" = ebd391c4ab5a190ce714fc4e3fda9c90b9e2dc57
+          done
+          cat > /tmp/release-notes.md <<'NOTES'
+          # PuzzleFoundry v0.1.0
+          
+          First qualified source release of the CPU-only, local-first puzzle factory.
+          
+          ## Included
+          - Rust finite-domain rule engine, incremental SAT/CDCL and independently checked RUP uniqueness proofs.
+          - 27 puzzle configurations, generation, deterministic deduction traces, canonical duplicate rejection.
+          - SVG/PDF/JSON/ZIP publishing, book interiors, daily delivery.
+          - Offline interactive browser player and isolated static storefront.
+          - Shared local paid/daily reservation ledger, test-mode purchase fulfillment, expiring one-time claim/download credentials.
+          - Offline difficulty-calibration infrastructure with held-out validation and explicit fixture provenance.
+          
+          ## Qualification
+          - Full Linux, Windows and macOS push and pull-request CI at the exact source tree.
+          - Extended catalogue: 27 configurations, 81 puzzles.
+          - Chromium interaction: nine presets.
+          - Six commerce and three calibration unit tests; cross-channel duplicate rejection and recovery.
+          - Earlier 10,000-puzzle corpus campaign at a recorded historical checkpoint (not rerun at this exact revision).
+          
+          Evidence:
+          - https://github.com/SaridakisStamatisChristos/PuzzleFoundry/actions/runs/49823466214
+          - https://github.com/SaridakisStamatisChristos/PuzzleFoundry/actions/runs/49823465999
+          - https://github.com/SaridakisStamatisChristos/PuzzleFoundry/actions/runs/49823482878
+          - https://github.com/SaridakisStamatisChristos/PuzzleFoundry/actions/runs/49798409311
+          
+          Qualified source tree: 4d8413b88c83fec53f749adf302f69cd6f09f249
+          Merged revision: f7fcaf2ac22590e9a043bfa101fd8b9e63be4ac1
+          
+          ## Limitations
+          Live Stripe processing is disabled; merchant onboarding, verified customer identity, refund reconciliation, hosting, and real human timing observations are not supplied. Some puzzle formats are deliberately small or simplified; difficulty remains heuristic. Shared allocation is single-host. Print-vendor approval and mechanical verification of the full implementation are not claimed. Source release; no prebuilt platform binaries.
+          
+          See README.md and docs/RELEASE.md for build and qualification instructions.
+          
+          NOTES
+          if gh release view v0.1.0 --repo "$GH_REPO" >/dev/null 2>&1; then
+            test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.1.0" --jq .object.sha)" = "$target"
+          else
+            if gh api "repos/$GH_REPO/git/ref/tags/v0.1.0" >/dev/null 2>&1; then
+              test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.1.0" --jq .object.sha)" = "$target"
+            fi
+            gh release create v0.1.0 --repo "$GH_REPO" --target "$target" --title "PuzzleFoundry v0.1.0" --notes-file /tmp/release-notes.md
+          fi
+          test "$(gh api "repos/$GH_REPO/git/ref/tags/v0.1.0" --jq .object.sha)" = "$target"
+          gh release view v0.1.0 --repo "$GH_REPO" --json url,tagName,isDraft,isPrerelease
