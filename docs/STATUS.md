@@ -135,3 +135,6 @@
 
 ## One-time entitlement claim boundary (CI pending)
 - Operator-authorized hashed one-time claims, atomic exchange for expiring private download tokens, concurrent replay tests, expiration/revocation/pruning, bounded loopback HTTP handlers, no URL secrets or redirect-following claim client, actual loopback claim/download test. Still requires external authenticated customer identity and trusted delivery of claim codes; no live payment or production public deployment.
+
+## Release qualification with real headless browser (execution pending)
+- Shared paid/daily reservation workflow 49822911487 passed; latest entitlement workflow 49823175147 passed. Added a dedicated release workflow joining Rust workspace tests, all 27 catalogue configurations, storefront build, mock commerce, calibration tests and actual Chromium DOM interaction across nine presets. Exercises import, undo, hint, reset, keyboard completion, independent check, private timing export, ZIP download, desktop/mobile screenshots and no external network requests. Playwright 1.66.0 is a pinned test-only dependency, not shipped in the public runtime; npm lockfile not yet checked in. Automated timings explicitly marked fixtures. CI is not live payment qualification, visual human approval, or empirical human calibration.
