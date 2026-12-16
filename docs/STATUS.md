@@ -53,3 +53,6 @@
 
 ## Sudoku canonicalization v2 (CI pending)
 - Exact lexicographic canonical form under all 3,359,232 standard positional symmetries and arbitrary digit relabeling, with safe prefix pruning. Exhaustive unpruned comparison and transformed-grid fixtures added. Feed migration recomputes prior keys from historical payloads and accepts legacy incoming canonical records. Custom-rule general isomorphism still not covered.
+
+## Offline player (CI pending)
+- Dependency-free browser player for both built-in and all rule-defined JSON formats. Independent completed-board constraint validation, clue-preserving edits, undo/reset, optional witness hints, keyboard navigation and manual anonymous timing export. Local static hosting; no automatic telemetry, proof verification in browser, deployment, paid storefront or browser E2E qualification yet.

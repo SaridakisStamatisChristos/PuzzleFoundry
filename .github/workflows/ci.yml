@@ -44,6 +44,8 @@ jobs:
       - run: cargo +1.85.0 run -p puzzlefoundry -- check-proof sample-number/00001.json number-cdcl.json
       - run: cargo +1.85.0 run -p puzzlefoundry -- prove-cdcl sample-picture/00001.json picture-cdcl.json
       - run: cargo +1.85.0 run -p puzzlefoundry -- check-proof sample-picture/00001.json picture-cdcl.json
+      - run: node player/test.mjs
+      - run: node --check player/player.mjs
       - name: Validate archive and PDF structure
         shell: bash
         run: python3 -c "import zipfile; z=zipfile.ZipFile('picture.zip'); assert z.testzip() is None and len(z.namelist()) == 10; import json; assert 'proof' in json.loads(z.read('00001.json')); assert open('book.pdf','rb').read().startswith(b'%PDF-1.4')"

@@ -1,0 +1,4 @@
+# Offline player
+From the repository root run `python -m http.server 8000`, then open `http://localhost:8000/player/`. The server is only a local static file server; no external API, accounts, remote assets or analytics are used. Browser modules require HTTP rather than file:// on many browsers. Import generated JSON records from all supported formats. Complete boards are validated against the puzzle constraints. Hints reveal one witness cell only when an embedded witness passes browser rule validation; the browser does not replay RUP proofs. Validate uniqueness with the Rust CLI before publication.
+
+`node player/test.mjs` runs the dependency-free validator tests. Timing export is manual, local and contains no identifiers; it is not a calibrated solve-time model. No browser automation or accessibility audit has yet been performed.
