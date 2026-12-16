@@ -1,9 +1,10 @@
 name: Industrial paperback qualification
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [feature/industrial-v1, main]
-    paths: ['scripts/print_edition.py','scripts/test_print_edition.py','crates/cli/src/industrial.rs','crates/render/**','.github/workflows/print-edition.yml']
+    paths: ['scripts/print_edition.py','scripts/test_print_edition.py','crates/cli/src/industrial.rs','crates/render/**']
 permissions:
   contents: read
 jobs:

@@ -1,5 +1,6 @@
 name: Premium physical puzzle qualification
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [feature/non-sudoku-premium, integration/premium-catalogue, main]

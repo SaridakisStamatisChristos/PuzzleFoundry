@@ -1,5 +1,6 @@
 name: Release candidate qualification
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [feature/foundry-core]

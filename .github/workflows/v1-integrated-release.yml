@@ -1,0 +1,68 @@
+name: PuzzleFoundry v1 integrated release qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/industrial-v1]
+    paths:
+      - '.github/workflows/v1-integrated-release.yml'
+permissions:
+  contents: read
+jobs:
+  corpus:
+    uses: ./.github/workflows/industrial-corpus.yml
+  publishing:
+    uses: ./.github/workflows/print-edition.yml
+  commerce:
+    uses: ./.github/workflows/industrial-commerce.yml
+  workstation:
+    uses: ./.github/workflows/workstation.yml
+  legacy:
+    uses: ./.github/workflows/release-qualification.yml
+  sudoku:
+    uses: ./.github/workflows/sudoku-premium.yml
+  nonogram:
+    uses: ./.github/workflows/nonogram-premium.yml
+  killer:
+    uses: ./.github/workflows/killer-premium.yml
+  physical:
+    uses: ./.github/workflows/physical-premium.yml
+  supported-platforms:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.85.0 --profile minimal
+      - run: cargo +1.85.0 test --workspace --all-targets
+      - run: cargo +1.85.0 build --release -p puzzlefoundry
+  release-verdict:
+    if: always()
+    needs: [corpus, publishing, commerce, workstation, legacy, sudoku, nonogram, killer, physical, supported-platforms]
+    runs-on: ubuntu-latest
+    env:
+      RESULTS: ${{ toJSON(needs) }}
+      QUALIFIED_SHA: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Require every gate and write commit-bound verdict
+        run: |
+          python3 - <<'PY'
+          import json,os,subprocess
+          from pathlib import Path
+          sha=os.environ["QUALIFIED_SHA"]
+          actual=subprocess.check_output(["git","rev-parse","HEAD"],text=True).strip()
+          assert actual==sha
+          results={k:v["result"] for k,v in json.loads(os.environ["RESULTS"]).items()}
+          assert len(results)==10
+          verdict={"schema":"puzzlefoundry-v1-release-qualification","commit":sha,"gates":results,"passed":all(v=="success" for v in results.values()),"platforms_required":["Linux","Windows"],"macos":"separate standard CI; not a release gate under operator waiver","live_payments":False}
+          Path("release-verdict.json").write_text(json.dumps(verdict,indent=2))
+          print(json.dumps(verdict,indent=2))
+          if not verdict["passed"]:raise SystemExit(1)
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: v1-release-verdict
+          path: release-verdict.json

@@ -1,9 +1,10 @@
 name: Industrial workstation qualification
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [feature/industrial-v1, main]
-    paths: ['workstation/**','browser-tests/workstation.mjs','scripts/print_edition.py','commerce/**','crates/**','.github/workflows/workstation.yml']
+    paths: ['workstation/**','browser-tests/workstation.mjs','scripts/print_edition.py','commerce/**','crates/**']
 permissions:
   contents: read
 jobs:

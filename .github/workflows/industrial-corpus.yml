@@ -1,9 +1,10 @@
 name: Industrial 10000 premium corpus
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [feature/industrial-v1]
-    paths: [scripts/qualify_industrial.py, .github/workflows/industrial-corpus.yml]
+    paths: [scripts/qualify_industrial.py]
 permissions:
   contents: read
 jobs:
