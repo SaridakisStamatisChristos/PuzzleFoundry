@@ -29,7 +29,7 @@ pub fn ships(seed:u64)->Result<CustomEntry,String>{
     // Thus components are exactly a domino and two isolated singletons.
     rules.push(Rule::Sum{cells:(0..16).collect(),target:20});
     rules.push(Rule::Sum{cells:(16..16+edges.len()).collect(),target:edges.len()as u32+1});
-    for a in 0..16{for b in a+1..16{
+    for a in 0..16usize{for b in a+1..16usize{
         if (a/4).abs_diff(b/4)==1&&(a%4).abs_diff(b%4)==1{
             rules.push(Rule::Table{cells:vec![a,b],tuples:vec![vec![1,1],vec![1,2],vec![2,1]]});
         }

@@ -88,3 +88,5 @@
 
 ## Graph diagrams (CI pending)
 - SVG and PDF include a native vertex-and-link diagram for exactly recognized loop and path rules. Solid selected edges, dashed excluded edges and omitted unknown edges; solution diagrams draw selected edges only. Original edge-variable grid/rule sheets remain complete. Rendering test ensures puzzle diagrams do not reveal hidden witness edges. Ships/bridges still use rule-sheet editions; graph-native interactive player not yet implemented.
+
+- Run 49806464907 found a second E0689 in fleet diagonal-contact construction; ranges now explicitly usize. No gate removed.
