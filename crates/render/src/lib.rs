@@ -36,3 +36,5 @@ mod notation;
 mod graph;
 
 mod formats;
+
+pub mod killer;
