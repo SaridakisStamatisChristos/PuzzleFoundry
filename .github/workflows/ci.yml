@@ -80,6 +80,12 @@ jobs:
       - run: node site/test.mjs
       - run: node --check site/site.mjs
       - run: python3 -m unittest discover -s calibrate -p "test_*.py"
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant kakuro-7 7 kakuro-large.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant star-battle-8 7 star-large.json
+      - run: node scripts/verify_player_record.mjs kakuro-large.json
+      - run: node scripts/verify_player_record.mjs star-large.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom kakuro-large.json kakuro-large.pdf
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom star-large.json star-large.pdf
       - name: Validate archive and PDF structure
         shell: bash
         run: python3 -c "import zipfile; z=zipfile.ZipFile('picture.zip'); assert z.testzip() is None and len(z.namelist()) == 10; import json; assert 'proof' in json.loads(z.read('00001.json')); assert open('book.pdf','rb').read().startswith(b'%PDF-1.4')"

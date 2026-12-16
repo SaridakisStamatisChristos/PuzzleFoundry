@@ -13,31 +13,33 @@ fn line(v:&mut Vec<Mark>,a:Point,b:Point,width:f64,white:bool){v.push(Mark::Line
 fn text(v:&mut Vec<Mark>,at:Point,size:f64,white:bool,value:String){v.push(Mark::Text{at,size,white,value});}
 fn scene(p:&CustomPuzzle,proof:&UniqueProof,solution:bool)->Option<Scene>{
     let mut marks=vec![];
-    if let Some(targets)=rules::formats::recognize_kakuro(&p.model,&p.givens){
-        for i in 0..16{
-            let(x,y)=((i%4)as f64,(i/4)as f64);
-            let white=rules::formats::KAKURO_WHITE.contains(&i);
+    if p.width!=p.height{return None;}
+    let n=p.width;
+    if let Some((l,targets))=rules::formats::recognize_kakuro_n(n,&p.model,&p.givens){
+        for i in 0..n*n{
+            let(x,y)=((i%n)as f64,(i/n)as f64);
+            let white=l.white.contains(&i);
             marks.push(Mark::Square{at:(x,y),dark:!white});
             if white&&solution{text(&mut marks,(x+0.5,y+0.63),0.48,false,proof.solution[i].to_string());}
-            if let Some(k)=rules::formats::KAKURO_CLUES.iter().position(|&j|j==i){
-                line(&mut marks,(x,y),(x+1.0,y+1.0),0.018,true);
-                let at=if k<3{(x+0.73,y+0.34)}else{(x+0.27,y+0.78)};
+            if l.clues.iter().any(|&(j,_)|j==i){line(&mut marks,(x,y),(x+1.0,y+1.0),0.018,true);}
+            for (k,&(j,horizontal)) in l.clues.iter().enumerate(){if j==i{
+                let at=if horizontal{(x+0.73,y+0.34)}else{(x+0.27,y+0.78)};
                 text(&mut marks,at,0.27,true,targets[k].to_string());
-            }
+            }}
         }
-        return Some(Scene{n:4,marks,instructions:"Use digits 1-9, no repeats in a run. Upper clue = right; lower = down."});
+        return Some(Scene{n,marks,instructions:"Use digits 1-9, no repeats in a run. Upper clue = right; lower = down."});
     }
-    let regions=rules::formats::recognize_star(&p.model,&p.givens)?;
-    for i in 0..25{
-        let(x,y)=((i%5)as f64,(i/5)as f64);
+    let regions=rules::formats::recognize_star_n(n,&p.model,&p.givens)?;
+    for i in 0..n*n{
+        let(x,y)=((i%n)as f64,(i/n)as f64);
         marks.push(Mark::Square{at:(x,y),dark:false});
     }
-    for i in 0..25{
-        let(x,y)=((i%5)as f64,(i/5)as f64);
-        if i%5==0||regions[i]!=regions[i-1]{line(&mut marks,(x,y),(x,y+1.0),0.075,false);}
-        if i/5==0||regions[i]!=regions[i-5]{line(&mut marks,(x,y),(x+1.0,y),0.075,false);}
-        if i%5==4{line(&mut marks,(x+1.0,y),(x+1.0,y+1.0),0.075,false);}
-        if i/5==4{line(&mut marks,(x,y+1.0),(x+1.0,y+1.0),0.075,false);}
+    for i in 0..n*n{
+        let(x,y)=((i%n)as f64,(i/n)as f64);
+        if i%n==0||regions[i]!=regions[i-1]{line(&mut marks,(x,y),(x,y+1.0),0.075,false);}
+        if i/n==0||regions[i]!=regions[i-n]{line(&mut marks,(x,y),(x+1.0,y),0.075,false);}
+        if i%n==n-1{line(&mut marks,(x+1.0,y),(x+1.0,y+1.0),0.075,false);}
+        if i/n==n-1{line(&mut marks,(x,y+1.0),(x+1.0,y+1.0),0.075,false);}
         if solution&&proof.solution[i]==2{
             let points:Vec<_>=(0..10).map(|k|{
                 let a=std::f64::consts::PI*(k as f64/5.0-0.5);let r=if k%2==0{0.32}else{0.14};
@@ -46,7 +48,7 @@ fn scene(p:&CustomPuzzle,proof:&UniqueProof,solution:bool)->Option<Scene>{
             for k in 0..10{line(&mut marks,points[k],points[(k+1)%10],0.045,false);}
         }
     }
-    Some(Scene{n:5,marks,instructions:"One star in each row, column and region. No touching, even diagonally."})
+    Some(Scene{n,marks,instructions:"One star in each row, column and region. No touching, even diagonally."})
 }
 pub fn svg(p:&CustomPuzzle,proof:&UniqueProof,solution:bool)->Option<String>{
     let sc=scene(p,proof,solution)?;let step=54.0;let x0=30.0;let y0=66.0;

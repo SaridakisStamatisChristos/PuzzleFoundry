@@ -13,7 +13,7 @@ CUSTOM = (
     "cross-sum", "star-placement", "diagonal-9", "thermometer-9", "killer-9",
     "arrow-9", "jigsaw-9", "cage-arithmetic-6", "cross-sum-6", "star-placement-8",
     "loop-3", "knight-path", "king-path", "ships-4", "bridges-8",
-    "kakuro-4", "star-battle-5",
+    "kakuro-4", "star-battle-5", "kakuro-7", "star-battle-8",
 )
 def run(exe, *args):
     subprocess.run([str(exe), *map(str, args)], check=True)

@@ -78,3 +78,78 @@ mod tests{
         }
     }
 }
+
+pub fn kakuro_large(seed:u64)->Result<CustomEntry,String>{
+    let n=7;let l=formats::kakuro_layout(n).unwrap();let mut rng=Rng::new(seed);
+    let fixtures=[[7,4,9,8,5,9,7,5,6,1,9,6,8,5,5,1],
+                  [2,6,8,9,1,8,6,9,5,3,6,8,9,2,8,5],
+                  [2,3,9,1,7,6,9,4,8,6,9,7,8,2,7,4]];
+    for attempt in 0..4099{
+        let mut solution=vec![1;n*n];
+        if attempt>=4096{
+            let row=&fixtures[((seed%3)as usize+attempt-4096)%3];
+            for (&i,&v) in l.white.iter().zip(row){solution[i]=if seed%2==0{v}else{10-v};}
+        }else{
+            for &i in &l.white{solution[i]=0;}
+            let mut good=true;
+            for &i in &l.white{
+                let mut options:Vec<_>=(1..=9u8).filter(|v|l.runs.iter().filter(|r|r.contains(&i)).all(|r|r.iter().all(|&j|solution[j]!=*v))).collect();
+                if options.is_empty(){good=false;break;}rng.shuffle(&mut options);solution[i]=options[0];
+            }
+            if !good{continue;}
+        }
+        let targets:Vec<u32>=l.runs.iter().map(|r|r.iter().map(|&i|solution[i]as u32).sum()).collect();
+        let p=CustomPuzzle{name:"kakuro-7".into(),width:n,height:n,model:formats::kakuro_n(n,&targets)?,givens:formats::kakuro_givens_n(n).unwrap()};
+        if let Some(e)=finish(p,solution,seed)?{return Ok(e);}
+    }
+    Err("no clue-only 7x7 Kakuro in bounded search".into())
+}
+pub fn star_large(seed:u64)->Result<CustomEntry,String>{
+    let n=8;let mut rng=Rng::new(seed);
+    for attempt in 0..4098{
+        let (stars,regions)=if attempt>=4096{
+            let (stars,regions)=if ((seed%2)as usize+attempt-4096)%2==0{
+                (vec![0,10,22,25,36,47,53,59],vec![0,0,0,4,4,4,4,4,0,0,1,4,4,4,4,4,0,4,4,4,4,4,2,5,4,3,4,4,4,4,4,5,4,4,4,4,4,4,4,5,4,4,4,4,4,4,5,5,4,4,7,4,4,6,5,5,4,4,7,7,7,5,5,5])
+            }else{
+                (vec![3,8,20,25,38,42,53,63],vec![1,1,1,0,2,2,2,2,1,1,1,2,2,2,2,2,1,1,2,2,2,2,7,7,1,3,5,2,2,2,7,7,1,5,5,2,2,7,4,7,5,5,5,5,7,7,7,7,5,5,5,5,5,6,7,7,5,5,5,5,5,7,7,7])
+            };(stars,regions)
+        }else{
+            let mut perm:Vec<usize>=(0..n).collect();rng.shuffle(&mut perm);
+            if perm.windows(2).any(|p|p[0].abs_diff(p[1])<=1){continue;}
+            let stars:Vec<_>=perm.iter().enumerate().map(|(r,&c)|r*n+c).collect();
+            let mut regions=vec![usize::MAX;n*n];
+            for (i,&j) in stars.iter().enumerate(){regions[j]=i;}
+            let mut frozen:Vec<_>=(0..n).collect();rng.shuffle(&mut frozen);frozen.truncate(4);
+            for _ in 0..n*n-n{
+                let mut options=vec![];
+                for a in 0..n*n{if regions[a]==usize::MAX{
+                    for b in 0..n*n{
+                        if regions[b]!=usize::MAX&&!frozen.contains(&regions[b])&&(a/n).abs_diff(b/n)+(a%n).abs_diff(b%n)==1{options.push((a,regions[b]));}
+                    }
+                }}
+                if options.is_empty(){break;}
+                let(a,g)=options[(rng.next_u64()%options.len()as u64)as usize];regions[a]=g;
+            }
+            if regions.contains(&usize::MAX){continue;}
+            (stars,regions)
+        };
+        let mut solution=vec![1;n*n];for i in stars{solution[i]=2;}
+        let p=CustomPuzzle{name:"star-battle-8".into(),width:n,height:n,model:formats::star_battle_n(n,&regions)?,givens:vec![0;n*n]};
+        if let Some(e)=finish(p,solution,seed)?{return Ok(e);}
+    }
+    Err("no clue-only 8x8 Star Battle in bounded search".into())
+}
+#[cfg(test)]
+mod larger_tests{
+    use super::*;
+    #[test]fn larger_clue_only(){
+        for seed in [7,42]{
+            let k=kakuro_large(seed).unwrap();
+            assert!(formats::recognize_kakuro_n(7,&k.puzzle.model,&k.puzzle.givens).is_some());
+            super::super::verify_entry(&k).unwrap();
+            let s=star_large(seed).unwrap();
+            assert!(formats::recognize_star_n(8,&s.puzzle.model,&s.puzzle.givens).is_some());
+            super::super::verify_entry(&s).unwrap();
+        }
+    }
+}

@@ -5,6 +5,7 @@ on:
     branches: [feature/foundry-core]
     paths:
       - '.github/workflows/catalogue.yml'
+      - 'scripts/qualify_catalogue.py'
 permissions:
   contents: read
 jobs:

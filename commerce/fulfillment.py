@@ -18,7 +18,7 @@ import zipfile
 
 SESSION = re.compile(r"cs_(?:test|live)_[A-Za-z0-9_]{1,200}\Z")
 PRICE = re.compile(r"price_[A-Za-z0-9_]{1,200}\Z")
-PRESETS = {"number","picture","diagonal","thermometer","killer","jigsaw","arrow","cage-arithmetic","cross-sum","star-placement","diagonal-9","thermometer-9","killer-9","arrow-9","jigsaw-9","cage-arithmetic-6","cross-sum-6","star-placement-8","loop-3","knight-path","king-path","ships-4","bridges-8","kakuro-4","star-battle-5"}
+PRESETS = {"number","picture","diagonal","thermometer","killer","jigsaw","arrow","cage-arithmetic","cross-sum","star-placement","diagonal-9","thermometer-9","killer-9","arrow-9","jigsaw-9","cage-arithmetic-6","cross-sum-6","star-placement-8","loop-3","knight-path","king-path","ships-4","bridges-8","kakuro-4","star-battle-5","kakuro-7","star-battle-8"}
 EVENTS = {"checkout.session.completed","checkout.session.async_payment_succeeded"}
 class Rejected(ValueError): pass
 

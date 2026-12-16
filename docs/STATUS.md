@@ -120,3 +120,6 @@
 
 ## Offline calibration pipeline (CI pending)
 - Canonical IDs now in base published ZIP JSON; player optionally exports v2 hashed puzzle ID and random attempt identifier. Verified reference index, strict record filtering, per-puzzle medians, preset/size/score-scheme stratification, monotone curves and disjoint puzzle holdout MAE versus a constant baseline. Insufficient-data gates and fixture-only labels. No genuine human observations yet, no production regrading; empirical calibration remains unestablished.
+
+## Larger clue-only formats (CI pending)
+- Added connected staircase Kakuro-7 (16 white cells, 12 runs) and 8x8 one-star-per-row/column/region Star Battle, no white-cell/board answer givens. Seeded bounded sampling with independently prototyped clue-only fixtures; 8x8 initial generator favors singleton regions and is not advanced two-star format. Shared exact-model SVG/PDF and offline browser layouts generalized; daily feed and commerce preset registries extended. Catalogue workflow now covers 27 configurations and 81 puzzles. Existing 25-configuration evidence retained.

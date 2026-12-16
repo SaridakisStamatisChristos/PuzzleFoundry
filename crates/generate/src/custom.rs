@@ -118,6 +118,8 @@ fn star_model()->Result<Model,String>{
 /// Rule-driven initial variants. Small grids are intentionally bounded;
 /// the generic block/region model constructors also support larger grids.
 pub fn preset(name:&str,seed:u64)->Result<CustomEntry,String>{
+    if name=="kakuro-7"{return conventional::kakuro_large(seed);}
+    if name=="star-battle-8"{return conventional::star_large(seed);}
     if name=="kakuro-4"{return conventional::kakuro(seed);}
     if name=="star-battle-5"{return conventional::star(seed);}
     if name=="ships-4"{return fleet::ships(seed);}

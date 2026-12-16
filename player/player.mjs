@@ -24,7 +24,7 @@ function paint(i){
   }
   if(layout?.type==="star"){
     b.textContent=v===2?"★":v===1?"×":"";
-    b.setAttribute("aria-label","Row "+(Math.floor(i/5)+1)+", column "+(i%5+1)+", "+(["unknown","empty","star"][v]));
+    b.setAttribute("aria-label","Row "+(Math.floor(i/puzzle.width)+1)+", column "+(i%puzzle.width+1)+", "+(["unknown","empty","star"][v]));
     return;
   }
   b.textContent=puzzle.kind==="picture"?(v===1?"×":v===2?"■":""):(v||"");
@@ -76,14 +76,15 @@ function render(){
       const i=r*p.width+c,b=element("button");b.type="button";b.className="cell";b.dataset.cell=i;
       if(layout?.type==="kakuro"&&!layout.white.includes(i)){
         b.className="cell black-clue";b.disabled=true;b.removeAttribute("data-cell");
-        const k=layout.clues.indexOf(i);if(k>=0){b.classList.add("split");const label=element("span",layout.targets[k]);label.className=k<3?"right-clue":"down-clue";b.append(label);}
-        b.setAttribute("aria-label",k<0?"Blocked cell":(k<3?"Right sum ":"Down sum ")+layout.targets[k]);board.append(b);continue;
+        const labels=[];
+        layout.clues.forEach((clue,k)=>{if(clue.cell===i){b.classList.add("split");const label=element("span",layout.targets[k]);label.className=clue.horizontal?"right-clue":"down-clue";b.append(label);labels.push((clue.horizontal?"Right sum ":"Down sum ")+layout.targets[k]);}});
+        b.setAttribute("aria-label",labels.join(", ")||"Blocked cell");board.append(b);continue;
       }
       if(layout?.type==="star"){
         const reg=layout.regions;
         if(c===0||reg[i]!==reg[i-1])b.classList.add("block-left");
-        if(r===0||reg[i]!==reg[i-5])b.classList.add("block-top");
-        if(c===4)b.classList.add("block-right");if(r===4)b.classList.add("block-bottom");
+        if(r===0||reg[i]!==reg[i-p.width])b.classList.add("block-top");
+        if(c===p.width-1)b.classList.add("block-right");if(r===p.height-1)b.classList.add("block-bottom");
       }
       if(p.kind==="number"){if(c%3===0)b.classList.add("block-left");if(r%3===0)b.classList.add("block-top");}
       if(p.givens[i])b.classList.add("given");
