@@ -178,18 +178,20 @@ pub fn verify(f:&Cnf,p:&RupProof)->Result<(),String>{
             if !set(&mut a,-l){return Err("tautological proof clause".into());}
         }
         loop{
-            let mut unit=None;let mut conflict=false;
+            let mut changed=false;let mut conflict=false;
             for old in &db.clauses{
                 tick(&mut work,old.len())?;
                 if old.iter().any(|&l|literal(&a,l)>0){continue;}
                 let mut unassigned=old.iter().copied().filter(|&l|literal(&a,l)==0);
-                match unassigned.next(){
-                    None=>{conflict=true;break;},
-                    Some(l)=>if unassigned.next().is_none(){unit=Some(l);break;},
+                let first=unassigned.next();let second=unassigned.next();drop(unassigned);
+                match (first,second){
+                    (None,_)=>{conflict=true;break;},
+                    (Some(l),None)=>{set(&mut a,l);changed=true;},
+                    _=>{},
                 }
             }
             if conflict{break;}
-            if let Some(l)=unit{set(&mut a,l);}else{return Err("non-RUP clause".into());}
+            if !changed{return Err("non-RUP clause".into());}
         }
         db.add(c.clone())?;
     }

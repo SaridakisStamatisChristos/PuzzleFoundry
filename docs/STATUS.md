@@ -22,3 +22,7 @@
 ## Proof campaign (CI pending)
 - CNF compiler for existing finite-domain rules and picture grids; bounded proof-producing DPLL and independent RUP checker; opt-in proof export/replay for both built-in genres.
 - Still missing: incremental first-UIP CDCL, external DRAT/LRAT compatibility, automatic proof requirement for production exports, connectivity rules, compiler fuzzing and qualification.
+
+## Human grading expansion (CI pending)
+- Persistent candidate masks, naked and hidden singles, pointing/claiming locked candidates, naked pairs/triples and row/column X-Wing.
+- Trace records assignments and eliminations separately, with supporting cells. Five heuristic difficulty levels; chains, coloring, uniqueness techniques and empirical calibration remain outstanding.

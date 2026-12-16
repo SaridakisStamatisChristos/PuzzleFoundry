@@ -39,3 +39,5 @@ cargo run -p puzzlefoundry -- prove number-pack/00001.json uniqueness.json
 cargo run -p puzzlefoundry -- check-proof number-pack/00001.json uniqueness.json
 ```
 See [proof semantics and limits](docs/PROOFS.md).
+
+Number grading now records assignments and candidate eliminations from singles, locked candidates, naked pairs/triples and X-Wing. Five heuristic score bands are not a measured solve-time model.
