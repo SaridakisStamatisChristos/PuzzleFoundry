@@ -1,0 +1,13 @@
+[package]
+name = "puzzlefoundry"
+version.workspace = true
+edition.workspace = true
+[dependencies]
+genres.workspace = true
+generate.workspace = true
+grade.workspace = true
+render.workspace = true
+rules.workspace = true
+solver.workspace = true
+serde_json.workspace = true
+serde.workspace = true

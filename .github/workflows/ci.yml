@@ -1,0 +1,20 @@
+name: Foundry CI
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.85.0 --profile minimal
+      - run: cargo +1.85.0 test --workspace --all-targets
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate number 42 2 2 sample-number
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate picture 42 2 2 sample-picture
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify sample-number/00001.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify sample-picture/00001.json

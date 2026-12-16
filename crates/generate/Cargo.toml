@@ -1,0 +1,10 @@
+[package]
+name = "generate"
+version.workspace = true
+edition.workspace = true
+[dependencies]
+genres.workspace = true
+solver.workspace = true
+rules.workspace = true
+grade.workspace = true
+serde.workspace = true

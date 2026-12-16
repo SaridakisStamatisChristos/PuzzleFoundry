@@ -1,0 +1,92 @@
+//! Finite-domain rules. Cells are zero-based; values are 1..=order.
+use serde::{Deserialize, Serialize};
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Rule {
+    AllDifferent(Vec<usize>),
+    Sum { cells: Vec<usize>, target: u32 },
+    Less { left: usize, right: usize },
+}
+#[derive(Clone, Debug, Serialize, Deserialize)]
+pub struct Model { pub order: u8, pub cells: usize, pub rules: Vec<Rule> }
+impl Model {
+    pub fn validate(&self) -> Result<(), String> {
+        if !(1..=16).contains(&self.order) || !(1..=256).contains(&self.cells) {
+            return Err("order must be 1..16 and cells 1..256".into());
+        }
+        if self.rules.len() > 4096 { return Err("too many rules".into()); }
+        for r in &self.rules {
+            let ids = match r {
+                Rule::AllDifferent(ids) => {
+                    if ids.len() > self.order as usize { return Err("all-different exceeds domain".into()); }
+                    ids.clone()
+                }
+                Rule::Sum { cells, target } => {
+                    if *target < cells.len() as u32 || *target > cells.len() as u32 * self.order as u32 { return Err("sum outside bounds".into()); }
+                    cells.clone()
+                }
+                Rule::Less { left, right } => vec![*left,*right],
+            };
+            let mut seen = std::collections::BTreeSet::new();
+            if ids.is_empty() || ids.iter().any(|&i| i >= self.cells || !seen.insert(i)) {
+                return Err("invalid or duplicate cell index".into());
+            }
+        }
+        Ok(())
+    }
+    pub fn accepts(&self, values: &[u8]) -> bool {
+        if self.validate().is_err() || values.len()!=self.cells || values.iter().any(|&v| v==0 || v>self.order) {return false;}
+        self.rules.iter().all(|r| match r {
+            Rule::AllDifferent(ids) => { let mut m=0u32; ids.iter().all(|&i| {let b=1u32<<(values[i]-1); let fresh=m&b==0; m|=b; fresh}) },
+            Rule::Sum{cells,target} => cells.iter().map(|&i|values[i] as u32).sum::<u32>()==*target,
+            Rule::Less{left,right} => values[*left]<values[*right],
+        })
+    }
+}
+/// DSL: first non-comment line "domain ORDER CELLS"; subsequent lines:
+/// "all-different CELL...", "sum TARGET CELL...", "less LEFT RIGHT".
+pub fn parse(input: &str) -> Result<Model,String> {
+    if input.len()>1_000_000 { return Err("rule input too large".into()); }
+    let mut model=None;
+    for (line_no,line) in input.lines().enumerate() {
+        let line=line.split('#').next().unwrap_or("").trim();
+        if line.is_empty(){continue;}
+        let t:Vec<_>=line.split_whitespace().collect();
+        let err=||format!("invalid rule at line {}",line_no+1);
+        let num=|s:&str|s.parse::<usize>().map_err(|_|err());
+        if model.is_none() {
+            if t.len()!=3 || t[0]!="domain" {return Err(err());}
+            let order=u8::try_from(num(t[1])?).map_err(|_|err())?;
+            model=Some(Model{order,cells:num(t[2])?,rules:vec![]});
+            continue;
+        }
+        let m=model.as_mut().ok_or_else(err)?;
+        let rule=match t[0] {
+            "all-different" if t.len()>=2 => Rule::AllDifferent(t[1..].iter().map(|s|num(s)).collect::<Result<_,_>>()?),
+            "sum" if t.len()>=3 => Rule::Sum{target:u32::try_from(num(t[1])?).map_err(|_|err())?,cells:t[2..].iter().map(|s|num(s)).collect::<Result<_,_>>()?},
+            "less" if t.len()==3 => Rule::Less{left:num(t[1])?,right:num(t[2])?},
+            _=>return Err(err()),
+        };
+        m.rules.push(rule);
+        if m.rules.len()>4096 {return Err("too many rules".into());}
+    }
+    let m=model.ok_or("missing domain")?;
+    m.validate()?; Ok(m)
+}
+pub fn sudoku_model() -> Model {
+    let mut rules=Vec::new();
+    for i in 0..9 {
+        rules.push(Rule::AllDifferent((0..9).map(|j|9*i+j).collect()));
+        rules.push(Rule::AllDifferent((0..9).map(|j|9*j+i).collect()));
+        rules.push(Rule::AllDifferent((0..9).map(|j|27*(i/3)+3*(i%3)+9*(j/3)+j%3).collect()));
+    }
+    Model{order:9,cells:81,rules}
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test] fn dsl() {
+        let m=parse("domain 3 3\nall-different 0 1 2\nsum 6 0 1 2\nless 0 2").unwrap();
+        assert!(m.accepts(&[1,2,3])); assert!(!m.accepts(&[3,2,1]));
+        for bad in ["","domain 257 3","domain 3 2\nless 0 0","domain 3 2\nall-different 2","domain 3 2\nsum 9 0 1"] { assert!(parse(bad).is_err()); }
+    }
+}
