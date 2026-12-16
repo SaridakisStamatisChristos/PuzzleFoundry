@@ -132,3 +132,6 @@
 
 ## Unified paid/daily deduplication (CI pending)
 - One Rust filesystem reservation ledger and exclusive lock across daily and one-time purchases; proof-gated immutable purchased records, shared canonical key set, deterministic recovery after interrupted SQL publication, database-to-root binding, fail-closed legacy migration boundary. End-to-end mock test covers both cross-channel collision directions and reservation recovery. Scope is same local shared root, exact existing canonical equivalences; public samples/books and arbitrary isomorphic custom models remain outside this guarantee.
+
+## One-time entitlement claim boundary (CI pending)
+- Operator-authorized hashed one-time claims, atomic exchange for expiring private download tokens, concurrent replay tests, expiration/revocation/pruning, bounded loopback HTTP handlers, no URL secrets or redirect-following claim client, actual loopback claim/download test. Still requires external authenticated customer identity and trusted delivery of claim codes; no live payment or production public deployment.

@@ -94,6 +94,10 @@ class Ledger:
             CREATE TABLE IF NOT EXISTS keys(
               canonical TEXT PRIMARY KEY, sid TEXT NOT NULL REFERENCES orders(sid)
             );
+            CREATE TABLE IF NOT EXISTS claims(
+              digest TEXT PRIMARY KEY, sid TEXT NOT NULL REFERENCES orders(sid),
+              expires INTEGER NOT NULL, consumed INTEGER NOT NULL DEFAULT 0 CHECK(consumed IN (0,1))
+            );
             CREATE TABLE IF NOT EXISTS tokens(
               digest TEXT PRIMARY KEY, sid TEXT NOT NULL REFERENCES orders(sid), expires INTEGER NOT NULL
             );
@@ -164,6 +168,36 @@ class Ledger:
             c.executemany("INSERT INTO keys VALUES(?,?)",[(key,sid) for key in keys])
             c.execute("UPDATE orders SET status='ready',digest=?,size=? WHERE sid=?",(digest,len(data),sid))
         return True
+    @staticmethod
+    def _secret_digest(secret):
+        if not isinstance(secret,str) or not re.fullmatch(r"[A-Za-z0-9_-]{43}",secret):
+            raise Rejected("invalid credential")
+        return hashlib.sha256(secret.encode()).hexdigest()
+    def issue_claim(self,sid,ttl=3600):
+        """Operator authorization boundary; never use a checkout ID as a credential."""
+        if type(ttl) is not int or not 60<=ttl<=86400: raise Rejected("invalid claim lifetime")
+        claim=secrets.token_urlsafe(32)
+        with self.connect() as c:
+            c.execute("BEGIN IMMEDIATE")
+            if not c.execute("SELECT 1 FROM orders WHERE sid=? AND status='ready'",(sid,)).fetchone(): raise Rejected("order unavailable")
+            c.execute("INSERT INTO claims(digest,sid,expires) VALUES(?,?,?)",(self._secret_digest(claim),sid,int(time.time())+ttl))
+        return claim
+    def redeem_claim(self,claim):
+        digest=self._secret_digest(claim);now=int(time.time())
+        token=secrets.token_urlsafe(32)
+        with self.connect() as c:
+            c.execute("BEGIN IMMEDIATE")
+            row=c.execute("SELECT c.sid,c.expires FROM claims c JOIN orders o ON c.sid=o.sid WHERE c.digest=? AND c.consumed=0 AND c.expires>? AND o.status='ready'",(digest,now)).fetchone()
+            if row is None: raise Rejected("claim unavailable")
+            c.execute("UPDATE claims SET consumed=1 WHERE digest=?",(digest,))
+            c.execute("INSERT INTO tokens VALUES(?,?,?)",(self._secret_digest(token),row["sid"],now+86400))
+        return token
+    def prune_credentials(self):
+        with self.connect() as c:
+            now=int(time.time())
+            a=c.execute("DELETE FROM claims WHERE expires<=? OR consumed=1",(now,)).rowcount
+            b=c.execute("DELETE FROM tokens WHERE expires<=?",(now,)).rowcount
+            return a+b
     def issue_token(self,sid,ttl=86400):
         if type(ttl) is not int or not 60<=ttl<=604800: raise Rejected("invalid token lifetime")
         token=secrets.token_urlsafe(32)
@@ -185,6 +219,7 @@ class Ledger:
         with self.connect() as c:
             c.execute("UPDATE orders SET status='revoked' WHERE sid=?",(sid,))
             c.execute("DELETE FROM tokens WHERE sid=?",(sid,))
+            c.execute("DELETE FROM claims WHERE sid=?",(sid,))
 
 def work(ledger,exe):
     row=ledger.next_order()
