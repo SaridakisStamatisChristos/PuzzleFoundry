@@ -51,6 +51,34 @@ pub fn finite(m:&Model,givens:&[u8])->Result<Cnf,String>{
                 }
             }
             Rule::Less{left,right}=>for a in 1..=n{for b in 1..=a{f.add(vec![-digit(*left,a,n),-digit(*right,b,n)])?;}},
+            Rule::Connected{cells,edges,value}=>{
+                // Existential reachability witnesses: one active root, at
+                // most |V|-1 hops, and each active vertex reachable. No
+                // disconnected active component can invent a predecessor.
+                let k=cells.len();
+                let mut root=Vec::with_capacity(k);
+                for &i in cells{let a=f.fresh()?;f.add(vec![-a,digit(i,*value,n)])?;root.push(a);}
+                f.add(root.clone())?;
+                for i in 0..k{for j in i+1..k{f.add(vec![-root[i],-root[j]])?;}}
+                let mut adj=vec![vec![];k];
+                for &[a,b] in edges{
+                    let i=cells.iter().position(|&x|x==a).ok_or("invalid graph edge")?;
+                    let j=cells.iter().position(|&x|x==b).ok_or("invalid graph edge")?;
+                    adj[i].push(j);adj[j].push(i);
+                }
+                let mut prev=root;
+                for _ in 1..k{
+                    let mut next=Vec::with_capacity(k);
+                    for i in 0..k{
+                        let a=f.fresh()?;f.add(vec![-a,digit(cells[i],*value,n)])?;
+                        let mut support=vec![-a,prev[i]];
+                        support.extend(adj[i].iter().map(|&j|prev[j]));f.add(support)?;
+                        next.push(a);
+                    }
+                    prev=next;
+                }
+                for i in 0..k{f.add(vec![-digit(cells[i],*value,n),prev[i]])?;}
+            }
             Rule::Table{cells,tuples}=>{
                 let mut selectors=Vec::new();
                 for t in tuples{
@@ -278,6 +306,21 @@ mod tests{
             assert_eq!(crate::count(&m,&v,2).unwrap().count==1,expected);
             assert_eq!(matches!(cdcl::Session::new(&f).solve().unwrap(),Outcome::Sat(_)),expected);
         }}}
+    }
+    #[test]fn connectivity_exhaustive(){
+        let m=rules::parse("domain 2 4\nconnected 2 0 1 2 3 : 0-1 1-2").unwrap();
+        for mask in 0..16{
+            let v:Vec<_>=(0..4).map(|i|if mask&(1<<i)!=0{2}else{1}).collect();
+            let expected=mask!=0&&(mask==8||(mask<8&&[1,2,3,4,6,7].contains(&mask)));
+            assert_eq!(m.accepts(&v),expected);
+            assert_eq!(crate::count(&m,&v,2).unwrap().count==1,expected);
+            let f=finite(&m,&v).unwrap();
+            assert_eq!(matches!(cdcl::Session::new(&f).solve().unwrap(),Outcome::Sat(_)),expected);
+        }
+        let m=rules::parse("domain 2 3\nconnected 2 0 1 2 : 0-1 1-2").unwrap();
+        let mut d=vec![2,3,2];assert!(crate::propagate(&m,&mut d));assert_eq!(d,vec![2,2,2]);
+        let p=prove_blocked_cdcl(&finite_block(&m,&[2,0,2],&[2,2,2]).unwrap(),vec![2,2,2]).unwrap();
+        verify_unique(&finite_block(&m,&[2,0,2],&p.solution).unwrap(),&p).unwrap();
     }
     #[test]fn picture_proof(){
         let p=crate::picture::Picture::from_cells(2,2,&[1,1,1,0]).unwrap();

@@ -35,6 +35,11 @@ impl CustomPuzzle{
                 Rule::AllDifferent(ids)=>{let mut ids=ids.clone();ids.sort_unstable();format!("A{ids:?}")},
                 Rule::Sum{cells,target}=>{let mut ids=cells.clone();ids.sort_unstable();format!("S{target}:{ids:?}")},
                 Rule::Less{left,right}=>format!("L{left}:{right}"),
+                Rule::Connected{cells,edges,value}=>{
+                    let mut ids=cells.clone();ids.sort_unstable();
+                    let mut pairs:Vec<_>=edges.iter().map(|&[a,b]|[a.min(b),a.max(b)]).collect();pairs.sort_unstable();
+                    format!("C{value}:{ids:?}:{pairs:?}")
+                },
                 Rule::Table{cells,tuples}=>{
                     let mut order:Vec<_>=(0..cells.len()).collect();order.sort_by_key(|&j|cells[j]);
                     let ids:Vec<_>=order.iter().map(|&j|cells[j]).collect();

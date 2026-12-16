@@ -14,3 +14,6 @@ assert.throws(()=>normalize({genre:"picture_grid",clues:{rows:[[3]],cols:[[1]]}}
 assert.throws(()=>normalize({width:1,height:1,givens:[0],model:{cells:1,order:2,rules:[{Table:{cells:[9],tuples:[[1]]}}]}}));
 assert.equal(normalize({puzzle:{genre:"number_placement",givens:g},certificate:{solution:bad}}).solution,undefined);
 console.log("Player validation tests passed");
+
+const graph=normalize({width:3,height:1,givens:[0,0,0],model:{order:2,cells:3,rules:[{Connected:{cells:[0,1,2],edges:[[0,1],[1,2]],value:2}}]}});
+assert(check(graph,[2,2,2]));assert(!check(graph,[2,1,2]));assert(!check(graph,[1,1,1]));

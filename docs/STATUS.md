@@ -70,3 +70,9 @@
 ## Corpus proof repair (qualification pending)
 - Run 49797059349: all five picture shards succeeded; all five number shards failed at CDCL proof budget exhaustion; aggregate skipped. No accepted corpus claim.
 - Root-level literals removed from learned clauses, with independent RUP verification and explicit width/count diagnostics. Sudoku publication now uses existing human deduction traces only as untrusted proof hints: derive each via RUP or a lifted checked CDCL refutation, then independently replay the complete proof against the original blocked CNF. No proof/count/work limits increased; no puzzles dropped or seed changes. Qualification reports exact failing seed and regression tests cover 40 cases from the original shard seed ranges. Full identical 10,000-puzzle workflow retriggered.
+
+## Corpus qualification succeeded
+- Exact checkpoint 80b387e6415230f69cf852ee3e9c8c624b8cf6df, workflow 49798409311: ten shards and aggregate succeeded, 10,000 canonical distinct puzzles (5,000 each). Number heuristic difficulty distribution: medium 3840, hard 1106, expert 52, fiendish 2; picture medium 5000. Per 1000 puzzle shard: number 9.694–13.230 s, picture 3.059–8.370 s (reported runner wall times, no hardware-normalized benchmark claim).
+
+## Graph connectivity (CI pending)
+- Nonempty induced connectivity of cells carrying a specified value, arbitrary undirected graph up to 64 vertices. Exact BFS acceptance, possible-component and mandatory-articulation propagation, independent bounded layered-reachability CNF, canonical rule encoding, browser validation and explicit rule sheet. Exhaustive small graph and proof tests added.

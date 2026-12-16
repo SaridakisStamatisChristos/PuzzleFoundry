@@ -6,6 +6,7 @@ pub enum Rule {
     Sum { cells: Vec<usize>, target: u32 },
     Less { left: usize, right: usize },
     Table { cells: Vec<usize>, tuples: Vec<Vec<u8>> },
+    Connected { cells: Vec<usize>, edges: Vec<[usize;2]>, value:u8 },
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Model { pub order: u8, pub cells: usize, pub rules: Vec<Rule> }
@@ -26,6 +27,14 @@ impl Model {
                     cells.clone()
                 }
                 Rule::Less { left, right } => vec![*left,*right],
+                Rule::Connected{cells,edges,value}=>{
+                    if cells.is_empty()||cells.len()>64||*value==0||*value>self.order{return Err("invalid connectivity domain".into());}
+                    let mut pairs=std::collections::BTreeSet::new();
+                    for &[a,b] in edges{
+                        if a==b||!cells.contains(&a)||!cells.contains(&b)||!pairs.insert((a.min(b),a.max(b))){return Err("invalid connectivity edge".into());}
+                    }
+                    cells.clone()
+                },
                 Rule::Table{cells,tuples}=>{
                     if cells.is_empty()||cells.len()>16||tuples.is_empty()||tuples.len()>4096||tuples.iter().any(|t|t.len()!=cells.len()||t.iter().any(|&v|v==0||v>self.order)){return Err("invalid table rule".into());}
                     cells.clone()
@@ -44,6 +53,16 @@ impl Model {
             Rule::AllDifferent(ids) => { let mut m=0u32; ids.iter().all(|&i| {let b=1u32<<(values[i]-1); let fresh=m&b==0; m|=b; fresh}) },
             Rule::Sum{cells,target} => cells.iter().map(|&i|values[i] as u32).sum::<u32>()==*target,
             Rule::Less{left,right} => values[*left]<values[*right],
+            Rule::Connected{cells,edges,value}=>{
+                let active:Vec<_>=cells.iter().copied().filter(|&i|values[i]==*value).collect();
+                if active.is_empty(){return false;}
+                let mut reached=vec![active[0]];let mut k=0;
+                while k<reached.len(){let a=reached[k];for &[u,v] in edges{
+                    let b=if u==a{v}else if v==a{u}else{continue};
+                    if active.contains(&b)&&!reached.contains(&b){reached.push(b);}
+                }k+=1;}
+                reached.len()==active.len()
+            },
             Rule::Table{cells,tuples}=>tuples.iter().any(|t|cells.iter().zip(t).all(|(&i,&v)|values[i]==v)),
         })
     }
@@ -70,6 +89,16 @@ pub fn parse(input: &str) -> Result<Model,String> {
             "all-different" if t.len()>=2 => Rule::AllDifferent(t[1..].iter().map(|s|num(s)).collect::<Result<_,_>>()?),
             "sum" if t.len()>=3 => Rule::Sum{target:u32::try_from(num(t[1])?).map_err(|_|err())?,cells:t[2..].iter().map(|s|num(s)).collect::<Result<_,_>>()?},
             "less" if t.len()==3 => Rule::Less{left:num(t[1])?,right:num(t[2])?},
+            "connected"=>{
+                let split=t.iter().position(|&s|s==":").ok_or_else(err)?;
+                if split<3{return Err(err());}
+                let value=u8::try_from(num(t[1])?).map_err(|_|err())?;
+                let cells=t[2..split].iter().map(|s|num(s)).collect::<Result<Vec<_>,_>>()?;
+                let edges=t[split+1..].iter().map(|s|{
+                    let(a,b)=s.split_once('-').ok_or_else(err)?;Ok::<_,String>([num(a)?,num(b)?])
+                }).collect::<Result<Vec<_>,_>>()?;
+                Rule::Connected{cells,edges,value}
+            },
             "table"=>{
                 let split=t.iter().position(|&s|s==":").ok_or_else(err)?;
                 if split<2||split+1>=t.len(){return Err(err());}

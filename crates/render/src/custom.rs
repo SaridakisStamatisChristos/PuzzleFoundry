@@ -17,6 +17,7 @@ pub fn rule_lines(p:&CustomPuzzle,max_chars:usize)->Result<Vec<String>,String>{
             Rule::AllDifferent(cells)=>format!("{}. All different: {}",j+1,ids(cells)),
             Rule::Sum{cells,target}=>format!("{}. Sum = {}: {}",j+1,target,ids(cells)),
             Rule::Less{left,right}=>format!("{}. {} < {}",j+1,coordinate(*left,p.width),coordinate(*right,p.width)),
+            Rule::Connected{cells,edges,value}=>format!("{}. Nonempty connected value {} among {}. Links: {}",j+1,value,ids(cells),edges.iter().map(|&[a,b]|format!("{}-{}",coordinate(a,p.width),coordinate(b,p.width))).collect::<Vec<_>>().join(" ")),
             Rule::Table{cells,tuples}=>format!("{}. Allowed ordered tuples for {}: {}",j+1,ids(cells),
                 tuples.iter().map(|t|format!("({})",t.iter().map(u8::to_string).collect::<Vec<_>>().join(","))).collect::<Vec<_>>().join(" ")),
         };

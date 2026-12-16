@@ -16,6 +16,11 @@ function validateCustom(p){
     if(tag==="AllDifferent"){if(!idsValid(v,m.cells)||v.length>m.order)fail("Invalid all-different rule.");}
     else if(tag==="Less"){if(!v||!idsValid([v.left,v.right],m.cells))fail("Invalid inequality.");}
     else if(tag==="Sum"){if(!v||!idsValid(v.cells,m.cells)||!integer(v.target,v.cells.length,v.cells.length*m.order))fail("Invalid sum.");}
+    else if(tag==="Connected"){
+      if(!v||!idsValid(v.cells,m.cells)||v.cells.length>64||!integer(v.value,1,m.order)||!Array.isArray(v.edges))fail("Invalid connectivity rule.");
+      const pairs=new Set();
+      for(const e of v.edges){if(!array(e,2)||e[0]===e[1]||!e.every(i=>v.cells.includes(i)))fail("Invalid graph edge.");const key=[...e].sort((a,b)=>a-b).join(":");if(pairs.has(key))fail("Duplicate graph edge.");pairs.add(key);}
+    }
     else if(tag==="Table"){if(!v||!idsValid(v.cells,m.cells)||v.cells.length>16||!Array.isArray(v.tuples)||!integer(v.tuples.length,1,4096)||!v.tuples.every(t=>array(t,v.cells.length)&&t.every(x=>integer(x,1,m.order))))fail("Invalid tuple table.");}
     else fail("Unsupported rule.");
   }
@@ -61,6 +66,16 @@ export function check(p,v){
     if(rule.AllDifferent)return unit(rule.AllDifferent.map(i=>v[i]));
     if(rule.Less)return v[rule.Less.left]<v[rule.Less.right];
     if(rule.Sum)return rule.Sum.cells.reduce((s,i)=>s+v[i],0)===rule.Sum.target;
+    if(rule.Connected){
+      const c=rule.Connected,active=new Set(c.cells.filter(i=>v[i]===c.value));
+      if(!active.size)return false;
+      const seen=new Set(),queue=[active.values().next().value];seen.add(queue[0]);
+      for(let k=0;k<queue.length;k++)for(const [a,b] of c.edges){
+        const j=a===queue[k]?b:b===queue[k]?a:null;
+        if(j!==null&&active.has(j)&&!seen.has(j)){seen.add(j);queue.push(j);}
+      }
+      return seen.size===active.size;
+    }
     if(rule.Table)return rule.Table.tuples.some(t=>rule.Table.cells.every((i,j)=>v[i]===t[j]));
     return false;
   });
@@ -74,6 +89,7 @@ export function rulesText(p){
     if(rule.AllDifferent)return "All different: "+ids(rule.AllDifferent);
     if(rule.Less)return coord(rule.Less.left)+" < "+coord(rule.Less.right);
     if(rule.Sum)return "Sum "+rule.Sum.target+": "+ids(rule.Sum.cells);
+    if(rule.Connected){const c=rule.Connected;return "Nonempty connected value "+c.value+" among "+ids(c.cells)+". Links: "+c.edges.map(([a,b])=>coord(a)+"-"+coord(b)).join(", ");}
     if(rule.Table)return "Allowed tuples for "+ids(rule.Table.cells)+": "+rule.Table.tuples.map(t=>"("+t.join(",")+")").join(" ");
     return "";
   });

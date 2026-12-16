@@ -44,6 +44,32 @@ pub fn propagate(m:&Model,d:&mut[u32])->bool {
                         d[i]=keep;
                     }
                 }
+                Rule::Connected{cells,edges,value}=>{
+                    let bit=1u32<<(*value-1);
+                    let possible:Vec<_>=cells.iter().copied().filter(|&i|d[i]&bit!=0).collect();
+                    if possible.is_empty(){return false;}
+                    let forced:Vec<_>=possible.iter().copied().filter(|&i|d[i]==bit).collect();
+                    if possible.len()==1{d[possible[0]]=bit;}
+                    if let Some(&root)=forced.first(){
+                        let reachable=|excluded:Option<usize>|{
+                            let mut reached=vec![root];let mut k=0;
+                            while k<reached.len(){let a=reached[k];for &[u,v] in edges{
+                                let b=if u==a{v}else if v==a{u}else{continue};
+                                if Some(b)!=excluded&&possible.contains(&b)&&!reached.contains(&b){reached.push(b);}
+                            }k+=1;}reached
+                        };
+                        let component=reachable(None);
+                        if forced.iter().any(|i|!component.contains(i)){return false;}
+                        for &i in &possible{if !component.contains(&i){d[i]&=!bit;}}
+                        // An optional articulation separating mandatory vertices
+                        // must be active in every connected completion.
+                        if forced.len()>1{
+                            for &i in &component{
+                                if d[i]!=bit&&forced.iter().any(|j|!reachable(Some(i)).contains(j)){d[i]=bit;}
+                            }
+                        }
+                    }
+                }
                 Rule::Table{cells,tuples}=>{
                     let mut supported=vec![0u32;cells.len()];
                     for t in tuples{
