@@ -5,6 +5,8 @@ use crate::picture::{Picture,runs};
 use serde::{Serialize,Deserialize};
 pub const MAX_SIDE:usize=50;
 const MAX_PROBES:usize=512;
+const MAX_NESTED:usize=128;
+pub const HARD_ROUNDS:usize=2;
 pub fn validate(p:&Picture)->Result<(),String>{
     let(h,w)=(p.rows.len(),p.cols.len());
     if !(1..=MAX_SIDE).contains(&h)||!(1..=MAX_SIDE).contains(&w){return Err("nonogram dimensions must be 1..50".into());}
@@ -87,14 +89,16 @@ pub fn oracle_line(clue:&[u8],d:&[u8])->Option<Vec<u8>>{
 }
 #[derive(Clone,Copy,Debug,PartialEq,Eq,Serialize,Deserialize)]
 #[serde(rename_all="snake_case")]
-pub enum Method{Line,Contradiction,Consensus}
+pub enum Method{Line,Contradiction,Consensus,NestedContradiction}
 #[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
 pub struct Step{
     pub method:Method,pub wave:usize,pub vertical:bool,pub line:usize,
     pub pivot:Option<usize>,pub rejected:Option<u8>,pub assignments:Vec<(usize,u8)>,
+    #[serde(default)]pub conditional_rounds:usize,
+    #[serde(default)]pub nested_pivot:Option<usize>,
 }
 #[derive(Clone,Debug,PartialEq,Eq,Serialize,Deserialize)]
-pub struct Trace{pub solved:bool,pub waves:usize,pub probes:usize,pub steps:Vec<Step>,pub solution:Vec<u8>}
+pub struct Trace{pub solved:bool,pub waves:usize,pub probes:usize,#[serde(default)]pub nested_probes:usize,pub steps:Vec<Step>,pub solution:Vec<u8>}
 type Line=fn(&[u8],&[u8])->Option<Vec<u8>>;
 fn ids(p:&Picture,vertical:bool,j:usize)->Vec<usize>{
     let w=p.cols.len();
@@ -110,53 +114,90 @@ fn closure(p:&Picture,d:&mut[u8],solve:Line,mut log:Option<&mut Vec<Step>>,wave:
                 let Some(next)=solve(c,&local)else{return false;};
                 let mut a=vec![];
                 for (&i,&v) in ix.iter().zip(&next){if d[i]!=v{d[i]=v;changed=true;a.push((i,v));}}
-                if !a.is_empty(){if let Some(ref mut steps)=log{steps.push(Step{method:Method::Line,wave:*wave+1,vertical,line:j,pivot:None,rejected:None,assignments:a});}}
+                if !a.is_empty(){if let Some(ref mut steps)=log{steps.push(Step{method:Method::Line,wave:*wave+1,vertical,line:j,pivot:None,rejected:None,assignments:a,conditional_rounds:0,nested_pivot:None});}}
             }
         }
         if !changed{return true;}*wave+=1;
     }
 }
-fn branch(p:&Picture,d:&[u8],i:usize,v:u8,solve:Line)->Option<Vec<u8>>{
-    let mut trial=d.to_vec();trial[i]=v;let mut w=0;
-    closure(p,&mut trial,solve,None,&mut w).then_some(trial)
+// Independent line-support sweeps under an explicit hypothetical value.
+// A round includes the attempted sweep that finds a contradiction. A capped
+// branch is merely unresolved, never declared impossible.
+fn branch(p:&Picture,d:&[u8],i:usize,v:u8,solve:Line,cap:usize)->(Option<Vec<u8>>,usize){
+    let mut trial=d.to_vec();trial[i]=v;let mut rounds=0;
+    loop{
+        if rounds>=cap{return (Some(trial),rounds);}
+        rounds+=1;let mut changed=false;
+        for vertical in [false,true]{
+            let clues=if vertical{&p.cols}else{&p.rows};
+            for(j,c)in clues.iter().enumerate(){
+                let ix=ids(p,vertical,j);let local:Vec<_>=ix.iter().map(|&i|trial[i]).collect();
+                let Some(next)=solve(c,&local)else{return (None,rounds);};
+                for (&i,&v) in ix.iter().zip(&next){if trial[i]!=v{trial[i]=v;changed=true;}}
+            }
+        }
+        if !changed{return (Some(trial),rounds);}
+    }
 }
-/// Level 0: exact line deductions; 1: one-cell contradiction; 2: two
-/// conditional closures with common consequences. No recursive guessing.
+/// Level 0: exact line deductions; 1: contradictions within two sweeps;
+/// 2: full conditional closure, common consequences, or bounded two-pivot
+/// refutation. The explicit assumption tree is at most two levels deep.
 pub fn deduce(p:&Picture,level:u8)->Result<Trace,String>{
     validate(p)?;if level>2{return Err("invalid deduction level".into());}
-    let mut d=vec![3;p.rows.len()*p.cols.len()];let mut steps=vec![];let mut waves=0;let mut probes=0;
+    let mut d=vec![3;p.rows.len()*p.cols.len()];let mut steps=vec![];let mut waves=0;let mut probes=0;let mut nested_probes=0;
+    let cap=if level==1{HARD_ROUNDS}else{usize::MAX};
     loop{
         if !closure(p,&mut d,line,Some(&mut steps),&mut waves){return Err("contradictory nonogram".into());}
         if !d.contains(&3)||level==0||probes>=MAX_PROBES{break;}
         let mut progress=false;let mut consensus=None;
+        let mut branches=vec![];
         for i in 0..d.len(){if d[i]!=3{continue;}
             if probes>=MAX_PROBES{break;}probes+=1;
-            let a=branch(p,&d,i,1,line);let b=branch(p,&d,i,2,line);
+            let (a,ar)=branch(p,&d,i,1,line,cap);let (b,br)=branch(p,&d,i,2,line,cap);
             match(a,b){
                 (None,None)=>return Err("both branches contradict".into()),
                 (None,Some(_))|(Some(_),None)=>{
-                    // Recompute the rejected side from the same unmodified state.
-                    let rejected=if branch(p,&d,i,1,line).is_none(){1}else{2};
+                    let (empty,_)=branch(p,&d,i,1,line,cap);
+                    let rejected=if empty.is_none(){1}else{2};
                     let value=3-rejected;d[i]=value;
-                    steps.push(Step{method:Method::Contradiction,wave:waves+1,vertical:false,line:0,pivot:Some(i),rejected:Some(rejected),assignments:vec![(i,value)]});
+                    steps.push(Step{method:Method::Contradiction,wave:waves+1,vertical:false,line:0,pivot:Some(i),rejected:Some(rejected),assignments:vec![(i,value)],conditional_rounds:if rejected==1{ar}else{br},nested_pivot:None});
                     waves+=1;progress=true;break;
                 }
-                (Some(a),Some(b)) if level==2&&consensus.is_none()=>{
-                    let common:Vec<_>=(0..d.len()).filter(|&j|d[j]==3&&a[j]==b[j]&&a[j]!=3).map(|j|(j,a[j])).collect();
-                    if !common.is_empty(){consensus=Some((i,common));}
+                (Some(a),Some(b)) if level==2=>{
+                    if consensus.is_none(){
+                        let common:Vec<_>=(0..d.len()).filter(|&j|d[j]==3&&a[j]==b[j]&&a[j]!=3).map(|j|(j,a[j])).collect();
+                        if !common.is_empty(){consensus=Some((i,common));}
+                    }
+                    if d.len()<=225&&nested_probes<MAX_NESTED{
+                        branches.push((a.iter().filter(|&&v|v==3).count(),i,1,a));
+                        branches.push((b.iter().filter(|&&v|v==3).count(),i,2,b));
+                    }
                 }
                 _=>{}
             }
         }
         if !progress{if let Some((i,a))=consensus{
             for &(j,v) in &a{d[j]=v;}
-            steps.push(Step{method:Method::Consensus,wave:waves+1,vertical:false,line:0,pivot:Some(i),rejected:None,assignments:a});
+            steps.push(Step{method:Method::Consensus,wave:waves+1,vertical:false,line:0,pivot:Some(i),rejected:None,assignments:a,conditional_rounds:0,nested_pivot:None});
             waves+=1;progress=true;
         }}
+        if !progress&&level==2{
+            branches.sort_by_key(|x|(x.0,x.1,x.2));
+            'outer:for (_,i,rejected,trial) in branches{
+                for j in 0..trial.len(){if trial[j]!=3{continue;}
+                    if nested_probes>=MAX_NESTED{break 'outer;}nested_probes+=1;
+                    if branch(p,&trial,j,1,line,usize::MAX).0.is_none()&&branch(p,&trial,j,2,line,usize::MAX).0.is_none(){
+                        let value=3-rejected;d[i]=value;
+                        steps.push(Step{method:Method::NestedContradiction,wave:waves+1,vertical:false,line:0,pivot:Some(i),rejected:Some(rejected),assignments:vec![(i,value)],conditional_rounds:0,nested_pivot:Some(j)});
+                        waves+=1;progress=true;break 'outer;
+                    }
+                }
+            }
+        }
         if !progress{break;}
     }
     let solved=!d.contains(&3);
-    Ok(Trace{solved,waves,probes,steps,solution:if solved{d.iter().map(|&v|v-1).collect()}else{vec![]}})
+    Ok(Trace{solved,waves,probes,nested_probes,steps,solution:if solved{d.iter().map(|&v|v-1).collect()}else{vec![]}})
 }
 /// Independent certificate checker. Each recorded assignment must be forced
 /// by the current line or by conditional closures of the alternative oracle.
@@ -164,25 +205,31 @@ pub fn deduce(p:&Picture,level:u8)->Result<Trace,String>{
 pub fn verify(p:&Picture,t:&Trace)->Result<(),String>{
     validate(p)?;
     let n=p.rows.len()*p.cols.len();
-    if !t.solved||t.solution.len()!=n||t.steps.len()>n||t.probes>MAX_PROBES||from_cells(p.rows.len(),p.cols.len(),&t.solution)?!=*p{return Err("invalid nonogram certificate".into());}
+    if !t.solved||t.solution.len()!=n||t.steps.len()>n||t.probes>MAX_PROBES||t.nested_probes>MAX_NESTED||from_cells(p.rows.len(),p.cols.len(),&t.solution)?!=*p{return Err("invalid nonogram certificate".into());}
     let mut d=vec![3;n];let mut previous_wave=0;
     for s in &t.steps{
         if s.wave<previous_wave||s.wave>previous_wave+1||s.wave==0||s.assignments.is_empty(){return Err("invalid trace order".into());}previous_wave=s.wave;
         let expected=match s.method{
             Method::Line=>{
                 let clues=if s.vertical{&p.cols}else{&p.rows};
-                if s.pivot.is_some()||s.rejected.is_some()||s.line>=clues.len(){return Err("invalid line step".into());}
+                if s.pivot.is_some()||s.rejected.is_some()||s.nested_pivot.is_some()||s.conditional_rounds!=0||s.line>=clues.len(){return Err("invalid line step".into());}
                 let ix=ids(p,s.vertical,s.line);let local:Vec<_>=ix.iter().map(|&i|d[i]).collect();
                 let next=oracle_line(&clues[s.line],&local).ok_or("contradictory line step")?;
                 ix.into_iter().zip(next).filter(|&(i,v)|d[i]!=v).collect::<Vec<_>>()
             }
-            Method::Contradiction|Method::Consensus=>{
+            Method::Contradiction|Method::Consensus|Method::NestedContradiction=>{
                 let i=s.pivot.filter(|&i|i<n&&d[i]==3).ok_or("invalid pivot")?;
-                let a=branch(p,&d,i,1,oracle_line);let b=branch(p,&d,i,2,oracle_line);
-                match(s.method,a,b,s.rejected){
-                    (Method::Contradiction,None,Some(_),Some(1))=>vec![(i,2)],
-                    (Method::Contradiction,Some(_),None,Some(2))=>vec![(i,1)],
-                    (Method::Consensus,Some(a),Some(b),None)=>(0..n).filter(|&j|d[j]==3&&a[j]==b[j]&&a[j]!=3).map(|j|(j,a[j])).collect(),
+                let(a,ar)=branch(p,&d,i,1,oracle_line,usize::MAX);
+                let(b,br)=branch(p,&d,i,2,oracle_line,usize::MAX);
+                match(s.method,a,b,s.rejected,s.nested_pivot){
+                    (Method::Contradiction,None,Some(_),Some(1),None) if ar==s.conditional_rounds=>vec![(i,2)],
+                    (Method::Contradiction,Some(_),None,Some(2),None) if br==s.conditional_rounds=>vec![(i,1)],
+                    (Method::Consensus,Some(a),Some(b),None,None) if s.conditional_rounds==0=>(0..n).filter(|&j|d[j]==3&&a[j]==b[j]&&a[j]!=3).map(|j|(j,a[j])).collect(),
+                    (Method::NestedContradiction,Some(a),Some(b),Some(v),Some(j)) if (v==1||v==2)&&j<n&&s.conditional_rounds==0=>{
+                        let trial=if v==1{a}else{b};
+                        if trial[j]!=3||branch(p,&trial,j,1,oracle_line,usize::MAX).0.is_some()||branch(p,&trial,j,2,oracle_line,usize::MAX).0.is_some(){return Err("invalid nested refutation".into());}
+                        vec![(i,3-v)]
+                    }
                     _=>return Err("unjustified conditional deduction".into()),
                 }
             }

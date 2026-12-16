@@ -107,7 +107,7 @@ pub fn canonical(h:usize,w:usize,bits:&[u8])->String{
 }
 fn tier(t:&logic::Trace)->Option<Tier>{
     if !t.solved{return None;}
-    if t.steps.iter().any(|s|s.method==logic::Method::Consensus){Some(Tier::Expert)}
+    if t.steps.iter().any(|s|matches!(s.method,logic::Method::Consensus|logic::Method::NestedContradiction)||s.method==logic::Method::Contradiction&&s.conditional_rounds>logic::HARD_ROUNDS){Some(Tier::Expert)}
     else if t.steps.iter().any(|s|s.method==logic::Method::Contradiction){Some(Tier::Hard)}
     else if t.waves<=2{Some(Tier::Beginner)}
     else if t.waves<=4{Some(Tier::Easy)}
@@ -122,10 +122,10 @@ fn quality(h:usize,w:usize,art:&Art,t:&logic::Trace)->Result<Quality,String>{
     if art.changed_pixels!=n-agreement{return Err("art change count mismatch".into());}
     let mut techniques=BTreeMap::new();
     for s in &t.steps{
-        let method=match s.method{logic::Method::Line=>"line",logic::Method::Contradiction=>"contradiction",logic::Method::Consensus=>"consensus"};
+        let method=match s.method{logic::Method::Line=>"line",logic::Method::Contradiction=>"contradiction",logic::Method::Consensus=>"consensus",logic::Method::NestedContradiction=>"nested_contradiction"};
         *techniques.entry(method.into()).or_insert(0)+=s.assignments.len();
     }
-    let score=(t.waves*10+t.probes+techniques.get("contradiction").copied().unwrap_or(0)*15+techniques.get("consensus").copied().unwrap_or(0)*25)as u32;
+    let score=(t.waves*10+t.probes+techniques.get("contradiction").copied().unwrap_or(0)*15+techniques.get("consensus").copied().unwrap_or(0)*25+techniques.get("nested_contradiction").copied().unwrap_or(0)*40+t.nested_probes)as u32;
     Ok(Quality{tier:tier(t).ok_or("unfinished deductions")?,filled,density_per_mille:filled*1000/n,components,isolated_pixels,largest_component,bounding_box,mirror_agreement_per_mille:mirror*1000/n,template_agreement_per_mille:agreement*1000/n,waves:t.waves,probes:t.probes,techniques,score})
 }
 fn shape_ok(h:usize,w:usize,bits:&[u8],template:&[u8])->bool{
@@ -226,8 +226,9 @@ pub fn guide(e:&Premium)->Result<String,String>{
         let _=write!(out,"\n{}. Wave {}: ",i+1,s.wave);
         match s.method{
             logic::Method::Line=>{let _=write!(out,"{} {}: all legal run placements agree on",if s.vertical{"Column"}else{"Row"},s.line+1);}
-            logic::Method::Contradiction=>{let _=write!(out,"Assume {} is {}. Exact line deductions create a contradiction, so force",coord(s.pivot.unwrap()),if s.rejected==Some(2){"filled"}else{"empty"});}
+            logic::Method::Contradiction=>{let _=write!(out,"Assume {} is {}. Exact line deductions create a contradiction after {} sweeps, so force",coord(s.pivot.unwrap()),if s.rejected==Some(2){"filled"}else{"empty"},s.conditional_rounds);}
             logic::Method::Consensus=>{let _=write!(out,"Both alternatives for {} imply the same cells after line deductions: ",coord(s.pivot.unwrap()));}
+            logic::Method::NestedContradiction=>{let _=write!(out,"Assume {} is {}. Both alternatives for {} then contradict the clues, so force",coord(s.pivot.unwrap()),if s.rejected==Some(2){"filled"}else{"empty"},coord(s.nested_pivot.unwrap()));}
         }
         let _=writeln!(out," {}.",s.assignments.iter().map(|&(i,v)|format!("{}={}",coord(i),if v==2{"filled"}else{"empty"})).collect::<Vec<_>>().join(", "));
     }
