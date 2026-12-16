@@ -114,3 +114,6 @@
 
 ## Isolated public storefront edition (qualification pending)
 - Existing storefront checkpoint 440e0f6 preserved (Linux/Windows jobs succeeded, macOS cancelled). Added proof-gated sample generation, downloadable SVG/PDF/ZIP assets, checksum manifest, explicit static public-file allowlist and CI artifact build. Five free sample presets, no private delivery inputs, no payment or hosting actions. Live checkout, verified fulfillment, commercial terms and actual deployment still require merchant setup.
+
+## Test-mode commerce boundary (CI pending)
+- Public storefront qualification 49816415922 passed. Added signed raw-body webhook verification, independent Stripe test-session/line-item lookup, fixed-price allowlist, durable idempotent SQLite order queue, proof-gated private ZIP worker and expiring hashed bearer-token access with integrity checks and operator revocation. Mock paid-order-to-download smoke workflow. No live Stripe mode, subscriptions, automatic customer authentication/email, or unified daily/commercial ledger; no deployment. Manual refunds/dispute reconciliation remains necessary.
