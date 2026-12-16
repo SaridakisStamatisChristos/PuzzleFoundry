@@ -2,7 +2,7 @@
 use rules::premium::{self as p,Spec};
 use crate::pdf::{self,Trim};
 use std::fmt::Write as _;
-#[derive(Clone)]enum Mark{Line(f64,f64,f64,f64,f64),Box(f64,f64,bool),Text(f64,f64,f64,String,bool),Circle(f64,f64,f64)}
+#[derive(Clone)]enum Mark{Line(f64,f64,f64,f64,f64),WhiteLine(f64,f64,f64,f64),Box(f64,f64,bool),Text(f64,f64,f64,String,bool),Circle(f64,f64,f64)}
 struct Scene{w:f64,h:f64,marks:Vec<Mark>,rules:&'static str}
 fn scene(s:&Spec,g:&[u8],sol:&[u8],answer:bool)->Result<Scene,String>{
     let(m,_,_,_)=s.model()?;if g.len()!=m.cells||!s.accepts(sol){return Err("invalid physical diagram".into());}
@@ -15,7 +15,7 @@ fn scene(s:&Spec,g:&[u8],sol:&[u8],answer:bool)->Result<Scene,String>{
             }
             let mut split=vec![];
             for r in runs{let i=r.cells[0];let horizontal=r.cells[1]==i+1;let j=i-if horizontal{1}else{n};let(x,y)=((j%n)as f64,(j/n)as f64);
-                if !split.contains(&j){a.push(Mark::Text(x+0.5,y+0.68,0.9,"\\".into(),true));split.push(j);}
+                if !split.contains(&j){a.push(Mark::WhiteLine(x,y,x+1.0,y+1.0));split.push(j);}
                 let(x,y)=if horizontal{(x+0.73,y+0.33)}else{(x+0.26,y+0.78)};a.push(Mark::Text(x,y,0.24,r.target.to_string(),true));
             }(n as f64,n as f64,"Digits 1-9, no repeats in a run. Upper clue = right; lower = down.")
         }
@@ -70,6 +70,7 @@ pub fn svg(s:&Spec,g:&[u8],sol:&[u8],answer:bool)->Result<String,String>{
     for m in sc.marks{match m{
         Mark::Box(x,y,d)=>{let(x,y)=pos(x,y);let _=write!(o,"<rect x=\"{x}\" y=\"{y}\" width=\"{step}\" height=\"{step}\" fill=\"{}\" stroke=\"black\" stroke-width=\"0.7\"/>",if d{"#222"}else{"white"});}
         Mark::Line(x,y,xx,yy,t)=>{let(x,y)=pos(x,y);let(xx,yy)=pos(xx,yy);let _=write!(o,"<path d=\"M{x} {y} L{xx} {yy}\" stroke=\"black\" stroke-width=\"{}\" fill=\"none\"/>",t*step);}
+        Mark::WhiteLine(x,y,xx,yy)=>{let(x,y)=pos(x,y);let(xx,yy)=pos(xx,yy);let _=write!(o,"<path d=\"M{x} {y} L{xx} {yy}\" stroke=\"white\" stroke-width=\"1\"/>");}
         Mark::Text(x,y,t,v,white)=>{let(x,y)=pos(x,y);let _=write!(o,"<text x=\"{x}\" y=\"{y}\" font-size=\"{}\" text-anchor=\"middle\" fill=\"{}\">{v}</text>",t*step,if white{"white"}else{"black"});}
         Mark::Circle(x,y,r)=>{let(x,y)=pos(x,y);let _=write!(o,"<circle cx=\"{x}\" cy=\"{y}\" r=\"{}\" stroke=\"black\" fill=\"white\"/>",r*step);}
     }}o.push_str("</g></svg>");Ok(o)
@@ -86,6 +87,7 @@ pub fn page(s:&Spec,g:&[u8],sol:&[u8],answer:bool,trim:Trim,i:usize)->Result<Str
     for m in sc.marks{match m{
         Mark::Box(x,y,d)=>{let(x,y)=pos(x,y+1.0);let _=writeln!(o,"{} g {x:.2} {y:.2} {step:.2} {step:.2} re f 0 g 0.4 w {x:.2} {y:.2} {step:.2} {step:.2} re S",if d{"0.13"}else{"1"});}
         Mark::Line(x,y,xx,yy,t)=>{let(x,y)=pos(x,y);let(xx,yy)=pos(xx,yy);let _=writeln!(o,"{:.2} w {x:.2} {y:.2} m {xx:.2} {yy:.2} l S",t*step);}
+        Mark::WhiteLine(x,y,xx,yy)=>{let(x,y)=pos(x,y);let(xx,yy)=pos(xx,yy);let _=writeln!(o,"1 G 0.6 w {x:.2} {y:.2} m {xx:.2} {yy:.2} l S 0 G");}
         Mark::Text(x,y,t,v,white)=>{let(x,y)=pos(x,y);if white{o.push_str("1 g\n");}pdf::label(&mut o,x-v.len()as f64*t*step*0.25,y,t*step,&v);o.push_str("0 g\n");}
         Mark::Circle(x,y,r)=>{let(x,y)=pos(x,y);let r=r*step;let k=r*0.55228475;let _=writeln!(o,"1 g 0.5 w {:.2} {y:.2} m {:.2} {:.2} {:.2} {:.2} {x:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {y:.2} c {:.2} {:.2} {:.2} {:.2} {x:.2} {:.2} c {:.2} {:.2} {:.2} {:.2} {:.2} {y:.2} c h B 0 g",x+r,x+r,y+k,x+k,y+r,y+r,x-k,y+r,x-r,y+k,x-r,x-r,y-k,x-k,y-r,y-r,x+k,y-r,x+r,y-k,x+r);}
     }}pdf::label(&mut o,30.0,24.0,9.0,&i.to_string());Ok(o)

@@ -304,7 +304,9 @@ pub fn verify(e:&Entry)->Result<(),String>{
 }
 #[derive(Debug,Serialize)]
 pub struct Report{pub family:String,pub attempted:usize,pub rejected:usize,pub duplicates:usize,pub accepted:usize,pub tiers:BTreeMap<String,usize>}
-pub fn batch(family:&str,seed:u64,count:usize,budget:usize)->Result<(Vec<Entry>,Report),String>{
+pub fn batch(family:&str,seed:u64,count:usize,budget:usize)->Result<(Vec<Entry>,Report),String>{batch_tier(family,None,seed,count,budget)}
+pub fn batch_tier(family:&str,target:Option<&str>,seed:u64,count:usize,budget:usize)->Result<(Vec<Entry>,Report),String>{
+    if target.is_some_and(|t|!matches!(t,"easy"|"medium"|"hard")){return Err("unknown difficulty tier".into());}
     if !FAMILIES.contains(&family)||!(1..=1000).contains(&count)||!(count..=100_000).contains(&budget){return Err("invalid premium request".into());}
     let mut out=vec![];let mut seen=HashSet::new();let mut report=Report{family:family.into(),attempted:0,rejected:0,duplicates:0,accepted:0,tiers:BTreeMap::new()};
     for i in 0..budget{
@@ -316,18 +318,51 @@ pub fn batch(family:&str,seed:u64,count:usize,budget:usize)->Result<(Vec<Entry>,
             "slitherlink"=>loop_puzzle(s,5,&mut rng),"knight-path"=>path(s,true,&mut rng),"king-path"=>path(s,false,&mut rng),_=>unreachable!()
         }?;
         let Some(e)=candidate else{report.rejected+=1;continue;};
+        if target.is_some_and(|t|t!=e.quality.tier){report.rejected+=1;continue;}
         if !seen.insert(e.canonical.clone()){report.duplicates+=1;continue;}
         verify(&e)?;*report.tiers.entry(e.quality.tier.clone()).or_insert(0)+=1;out.push(e);report.accepted+=1;
         if out.len()==count{return Ok((out,report));}
-    }Err(format!("{family}: only {} of {count} accepted in {budget} candidates",out.len()))
+    }Err(format!("{family}: only {} of {count} accepted in {budget} candidates for {}",out.len(),target.unwrap_or("any")))
 }
 pub fn guide(e:&Entry)->Result<String,String>{
     use std::fmt::Write as _;
-    verify(e)?;let mut s=format!("# {} - {}\n\n## Deduction guide\n\nCells use one-based variable identifiers. The JSON gives the mapping and exact rules.\n",e.puzzle.name,e.quality.tier);
+    verify(e)?;let mut s=format!("# {} - {}\n\n## Deduction guide\n\nEach step removes only candidates that cannot occur in a completion.\n",e.puzzle.name,e.quality.tier);
+    let graph=e.spec.edges();
+    let w=e.puzzle.width;
+    let coord=|i:usize,side:usize|format!("R{}C{}",i/side+1,i%side+1);
+    let label=|i:usize|if let Some((nodes,side,edges))=&graph{
+        let[a,b]=edges[i];format!("{}–{}",coord(nodes[a],*side),coord(nodes[b],*side))
+    }else{coord(i,w)};
+    let val=|v:u8|match &e.spec{
+        Spec::Bridges{..}=>(v-1).to_string(),
+        Spec::Loop{..}|Spec::Path{..}=>if v==2{"selected".into()}else{"excluded".into()},
+        Spec::Stars{..}=>if v==2{"star".into()}else{"empty".into()},
+        Spec::Ships{..}=>if v==2{"ship".into()}else{"water".into()},
+        _=>v.to_string()
+    };
+    let cells=|ids:&[usize]|ids.iter().map(|&i|label(i)).collect::<Vec<_>>().join(", ");
     for(i,t)in e.trace.steps.iter().enumerate(){
-        let reason=if let Some(r)=t.rule{format!("Rule {} eliminates unsupported candidates",r+1)}else{let(p,v)=t.pivot.unwrap();format!("Assuming variable {} = {} contradicts the local rules",p+1,v)};
-        let _=writeln!(s,"\n{}. {}: {}.",i+1,reason,t.removed.iter().map(|&(j,v)|format!("{} != {}",j+1,v)).collect::<Vec<_>>().join(", "));
-    }Ok(s)
+        let reason=if let Some(r)=t.rule{
+            match &e.puzzle.model.rules[r]{
+                Rule::Table{cells:ids,..}=>format!("Allowed combinations for {}: eliminate values absent from every remaining combination",cells(ids)),
+                Rule::AllDifferent(ids)=>format!("Distinct digits in {}: eliminate repeats and force unique positions",cells(ids)),
+                Rule::Sum{cells:ids,target}=>format!("Total constraint {} for {}: eliminate values outside the remaining sum bounds",target,cells(ids)),
+                Rule::Connected{cells:ids,..}=>format!("Connectivity among {}: eliminate disconnected alternatives",cells(ids)),
+                Rule::Less{left,right}=>format!("Inequality {} < {}",label(*left),label(*right)),
+            }
+        }else{let(p,v)=t.pivot.unwrap();format!("Assume {} = {}. Repeated local deductions contradict a rule, so reject this assumption",label(p),val(v))};
+        let _=writeln!(s,"\n{}. {}. Remove {}.",i+1,reason,t.removed.iter().map(|&(j,v)|format!("{} = {}",label(j),val(v))).collect::<Vec<_>>().join(", "));
+    }
+    out_solution(&mut s,e,&label,&val);Ok(s)
+}
+fn out_solution(s:&mut String,e:&Entry,label:&impl Fn(usize)->String,val:&impl Fn(u8)->String){
+    use std::fmt::Write as _;
+    s.push_str("\n## Completed solution\n\n");
+    if e.spec.edges().is_some(){
+        for(i,&v)in e.proof.solution.iter().enumerate(){if v>1{let _=writeln!(s,"- {} = {}",label(i),val(v));}}
+    }else{
+        for row in e.proof.solution.chunks(e.puzzle.width){let _=writeln!(s,"    {}",row.iter().map(|&v|val(v)).collect::<Vec<_>>().join(" "));}
+    }
 }
 
 #[cfg(test)]

@@ -44,3 +44,12 @@ jobs:
           pattern: physical-*
           path: editions
       - run: python3 scripts/qualify_physical.py aggregate editions 5
+      - run: npm install --prefix browser-tests --ignore-scripts --no-package-lock
+      - run: cd browser-tests && npx --no-install playwright install --with-deps chromium
+      - run: node browser-tests/physical.mjs . editions browser-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: physical-browser-evidence
+          path: browser-evidence/
+          if-no-files-found: warn
