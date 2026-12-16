@@ -1,0 +1,14 @@
+[
+  {
+    "customer": "sample-number",
+    "preset": "number"
+  },
+  {
+    "customer": "sample-picture",
+    "preset": "picture"
+  },
+  {
+    "customer": "sample-kakuro",
+    "preset": "kakuro-4"
+  }
+]

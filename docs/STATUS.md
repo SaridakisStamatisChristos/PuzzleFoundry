@@ -105,3 +105,6 @@
 - e6eb4ca: 25 configurations, 75 puzzles, full catalogue run 49809330637 succeeded.
 ## Native browser player (CI pending)
 - Exact rule recognition for loop/knight/king, clue-only Kakuro and Star Battle. Native black clue cells, region boundaries/star marks and graph visualization with editable link list; generic model editor retained as fallback. Witness data only used for explicit hints. Node recognition regression tests and catalogue-native recognition gate. Browser DOM automation still outstanding.
+
+## Mixed daily feed scheduling (CI pending)
+- Base/custom local publishing shares one deduplication ledger with legacy-key checking, proof replay and atomic per-customer delivery. UTC-date scheduler validates existing delivery manifests/proofs and retries canonical duplicate candidates using deterministic seeds. Added mixed ledger and twice-run CI smoke. No network dispatch or payment actions; private root and operator-managed schedule required. Cross-genre isomorphism detection remains outside this ledger's key semantics.

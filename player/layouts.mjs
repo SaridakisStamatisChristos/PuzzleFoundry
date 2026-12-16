@@ -9,7 +9,8 @@ function tuples(k,target,p=[],out=[]){
   return out;
 }
 export function graphLayout(name){
-  const cfg={"loop-3":[3,3,null,null],"knight-path":[4,3,0,11],"king-path":[3,3,0,8]}[name];
+  const configs={"loop-3":[3,3,null,null],"knight-path":[4,3,0,11],"king-path":[3,3,0,8]};
+  const cfg=Object.hasOwn(configs,name)?configs[name]:null;
   if(!cfg)return null;
   const [width,height,start,end]=cfg,n=width*height,edges=[];
   for(let a=0;a<n;a++)for(let b=a+1;b<n;b++){
