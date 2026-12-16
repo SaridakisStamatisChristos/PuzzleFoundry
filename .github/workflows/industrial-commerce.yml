@@ -1,0 +1,44 @@
+name: Industrial commercial qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/industrial-v1, main]
+    paths: ['commerce/**','site/**','scripts/daily_feed.py','scripts/build_public_site.py','scripts/test_public_site.py','crates/feed/**','crates/cli/**','.github/workflows/industrial-commerce.yml']
+permissions:
+  contents: read
+jobs:
+  commerce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo +stable build --release -p puzzlefoundry
+      - run: python3 -m unittest discover -s commerce -p 'test_*.py'
+      - run: python3 commerce/smoke.py target/release/puzzlefoundry
+      - run: python3 commerce/industrial_smoke.py target/release/puzzlefoundry commercial-summary.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: industrial-commerce-evidence
+          path: commercial-summary.json
+  storefront:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo +stable build --release -p puzzlefoundry
+      - run: node site/test.mjs
+      - run: python3 scripts/build_public_site.py target/release/puzzlefoundry public-edition
+      - run: python3 scripts/test_public_site.py public-edition
+      - run: python3 browser-tests/prepare.py target/release/puzzlefoundry public-edition browser-fixtures
+      - run: npm install --prefix browser-tests --ignore-scripts --no-package-lock
+      - run: cd browser-tests && npx --no-install playwright install --with-deps chromium
+      - run: node browser-tests/smoke.mjs public-edition browser-fixtures browser-evidence
+      - uses: actions/upload-artifact@v4
+        with:
+          name: industrial-storefront-evidence
+          path: browser-evidence/
+  aggregate:
+    runs-on: ubuntu-latest
+    needs: [commerce,storefront]
+    steps:
+      - run: echo "All commercial and storefront gates passed"

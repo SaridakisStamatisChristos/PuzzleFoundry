@@ -12,7 +12,7 @@ export function checkoutLink(value){
   if(typeof value!=="string"||!value||value.length>2048)return null;
   try{
     const u=new URL(value);
-    if(u.protocol!=="https:"||u.hostname!=="buy.stripe.com"||u.port||u.username||u.password||!/^\/[A-Za-z0-9_]+$/.test(u.pathname)||u.search||u.hash)return null;
+    if(u.protocol!=="https:"||u.hostname!=="buy.stripe.com"||u.port||u.username||u.password||!/^\/test_[A-Za-z0-9_]+$/.test(u.pathname)||u.search||u.hash)return null;
     return u.href;
   }catch{return null;}
 }
