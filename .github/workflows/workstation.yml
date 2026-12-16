@@ -1,0 +1,27 @@
+name: Industrial workstation qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/industrial-v1, main]
+    paths: ['workstation/**','browser-tests/workstation.mjs','scripts/print_edition.py','commerce/**','crates/**','.github/workflows/workstation.yml']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ghostscript poppler-utils fonts-dejavu-core
+      - run: python3 -m pip install -r scripts/print-requirements.txt
+      - run: cargo +stable build --release -p puzzlefoundry
+      - run: PUZZLEFOUNDRY_EXE=target/release/puzzlefoundry python3 -m unittest workstation.test_server
+      - run: npm install --prefix browser-tests --ignore-scripts --no-package-lock
+      - run: cd browser-tests && npx --no-install playwright install --with-deps chromium
+      - run: node browser-tests/workstation.mjs target/release/puzzlefoundry studio-workspace studio-evidence
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workstation-evidence
+          path: studio-evidence/
+          if-no-files-found: warn
