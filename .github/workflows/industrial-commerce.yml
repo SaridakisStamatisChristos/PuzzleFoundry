@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [feature/industrial-v1, main]
-    paths: ['commerce/**','site/**','scripts/daily_feed.py','scripts/build_public_site.py','scripts/test_public_site.py','crates/feed/**','crates/cli/**','.github/workflows/industrial-commerce.yml']
+    paths: ['commerce/**','site/**','browser-tests/**','player/**','scripts/daily_feed.py','scripts/build_public_site.py','scripts/test_public_site.py','crates/feed/**','crates/cli/**','.github/workflows/industrial-commerce.yml']
 permissions:
   contents: read
 jobs:
