@@ -24,7 +24,9 @@ pub fn deliver(root:&Path,customer:&str,date:&str,entry:&Entry)->Result<PathBuf,
     let cert=entry.puzzle.certify()?;
     if key!=entry.canonical||cert.solution!=entry.certificate.solution||entry.certificate.count!=1{return Err("entry evidence mismatch".into());}
     // Recompute grade rather than trusting supplied trace.
-    if !grade_entry(entry)?{return Err("puzzle not logic-solvable".into());}
+    let fresh_grade=grade::grade(&entry.puzzle)?;
+    if !fresh_grade.solved||fresh_grade.trace.is_empty(){return Err("puzzle not logic-solvable".into());}
+    let verified=Entry{seed:entry.seed,puzzle:entry.puzzle.clone(),certificate:cert,grade:fresh_grade,canonical:key.clone()};
     for path in fs::read_dir(root).map_err(err)?{
         let path=path.map_err(err)?.path();
         if path.file_name().and_then(|s|s.to_str()).is_some_and(|s|s.starts_with('.')){continue;}
@@ -36,7 +38,7 @@ pub fn deliver(root:&Path,customer:&str,date:&str,entry:&Entry)->Result<PathBuf,
     if final_path.exists(){return Err("delivery already exists".into());}
     let stage=root.join(".staging");fs::create_dir(&stage).map_err(err)?;
     let result=(||{
-        put(&stage.join("puzzle.json"),&serde_json::to_vec_pretty(entry).map_err(err)?)?;
+        put(&stage.join("puzzle.json"),&serde_json::to_vec_pretty(&verified).map_err(err)?)?;
         put(&stage.join("puzzle.svg"),render::svg(&entry.puzzle,false)?.as_bytes())?;
         put(&stage.join("solution.svg"),render::svg(&entry.puzzle,true)?.as_bytes())?;
         put(&stage.join("puzzle.pdf"),&render::pdf::puzzle_pdf(&entry.puzzle,false)?)?;
@@ -47,12 +49,17 @@ pub fn deliver(root:&Path,customer:&str,date:&str,entry:&Entry)->Result<PathBuf,
     if result.is_err(){let _=fs::remove_dir_all(&stage);}
     result
 }
-fn grade_entry(e:&Entry)->Result<bool,String>{
-    let g=grade::grade(&e.puzzle)?;
-    Ok(g.solved&&!g.trace.is_empty())
-}
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn duplicate_delivery(){
+        let root=std::env::temp_dir().join(format!("puzzlefoundry-feed-test-{}",std::process::id()));
+        fs::create_dir(&root).unwrap();
+        let entry=generate::picture(17,5,5).unwrap();
+        assert!(deliver(&root,"alpha","2026-12-16",&entry).is_ok());
+        assert!(deliver(&root,"beta","2026-12-17",&entry).is_err());
+        assert!(!root.join("beta--2026-12-17").exists());
+        fs::remove_dir_all(root).unwrap();
+    }
     #[test]fn dates(){assert!(date_ok("2028-02-29"));assert!(!date_ok("2027-02-29"));assert!(!date_ok("2028-13-01"));assert!(!safe("../x"));}
 }

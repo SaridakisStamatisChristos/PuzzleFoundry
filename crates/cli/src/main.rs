@@ -50,10 +50,15 @@ fn run(a:&[String])->Result<(),String>{
         }
         ["pack",dir,out]=>{
             let mut entries=Vec::new();let mut seen=std::collections::HashSet::new();
-            for(i,p)in pack_files(dir)?.iter().enumerate(){
+            let mut verified=Vec::new();
+            for p in pack_files(dir)?{
                 let puzzle=load(p.to_str().ok_or("non-UTF8 path")?)?;
                 let cert=puzzle.certify()?;let grade=grade::grade(&puzzle)?;let key=puzzle.canonical()?;
-                if !grade.solved||!seen.insert(key){return Err("duplicate or trial-only puzzle".into());}
+                if !grade.solved||grade.trace.is_empty()||!seen.insert(key.clone()){return Err("duplicate or trial-only puzzle".into());}
+                verified.push((grade.score,key,puzzle,cert,grade));
+            }
+            verified.sort_by(|a,b|(&a.0,&a.1).cmp(&(&b.0,&b.1)));
+            for(i,(_,_,puzzle,cert,grade))in verified.into_iter().enumerate(){
                 let name=format!("{:05}",i+1);
                 entries.push((format!("{name}.json"),json(&serde_json::json!({"puzzle":puzzle,"certificate":cert,"grade":grade}))?.into_bytes()));
                 entries.push((format!("{name}.svg"),render::svg(&puzzle,false)?.into_bytes()));

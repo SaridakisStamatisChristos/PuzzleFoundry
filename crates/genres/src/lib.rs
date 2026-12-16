@@ -49,6 +49,17 @@ impl Puzzle{
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn canonical_relabel(){
+        let s="530070000600195000098000060800060003400803001700020006060000280000419005000080079";
+        let a:Vec<u8>=s.bytes().map(|b|b-b'0').collect();
+        let b:Vec<u8>=a.iter().rev().map(|&x|if x==0{0}else{10-x}).collect();
+        assert_eq!(Puzzle::NumberPlacement{givens:a}.canonical().unwrap(),Puzzle::NumberPlacement{givens:b}.canonical().unwrap());
+    }
+    #[test]fn contradictory_counts(){
+        let mut v=vec![0;81];v[0]=1;v[1]=1;
+        let (a,b)=Puzzle::NumberPlacement{givens:v}.counts().unwrap();
+        assert_eq!((a.count,b.count),(0,0));
+    }
     #[test]fn sudoku_unique_and_ambiguous(){
         let s="530070000600195000098000060800060003400803001700020006060000280000419005000080079";
         let p=Puzzle::NumberPlacement{givens:s.bytes().map(|b|b-b'0').collect()};

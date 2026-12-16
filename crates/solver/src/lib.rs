@@ -80,6 +80,24 @@ fn dfs(m:&Model,mut d:Vec<u32>,limit:u32,out:&mut Search){
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn exhaustive_small_differential(){
+        for target in 3..=9{
+            for strict in [false,true]{
+                let mut rules=vec![Rule::Sum{cells:vec![0,1,2],target}];
+                if strict{rules.push(Rule::Less{left:0,right:2});}
+                let m=Model{order:3,cells:3,rules};
+                for a in 0..=3{for b in 0..=3{for c in 0..=3{
+                    let givens=[a,b,c];
+                    let mut expected=0;
+                    for x in 1..=3{for y in 1..=3{for z in 1..=3{
+                        let vals=[x,y,z];
+                        if givens.iter().zip(vals).all(|(&g,v)|g==0||g==v)&&m.accepts(&vals){expected+=1;}
+                    }}}
+                    assert_eq!(count(&m,&givens,100).unwrap().count,expected);
+                }}}
+            }
+        }
+    }
     #[test]fn generic_counts(){
         let m=rules::parse("domain 3 3\nall-different 0 1 2\nsum 6 0 1 2\nless 0 1").unwrap();
         assert_eq!(count(&m,&[0;3],9).unwrap().count,3);

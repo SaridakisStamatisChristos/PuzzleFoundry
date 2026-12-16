@@ -88,6 +88,11 @@ pub fn batch(genre:&str,seed:u64,n:usize,workers:usize)->Result<Vec<Entry>,Strin
 #[cfg(test)]
 mod tests{
     use super::*;
+    #[test]fn worker_independent(){
+        let a=batch("picture",53,4,1).unwrap();
+        let b=batch("picture",53,4,3).unwrap();
+        assert_eq!(a.iter().map(|e|&e.canonical).collect::<Vec<_>>(),b.iter().map(|e|&e.canonical).collect::<Vec<_>>());
+    }
     #[test]fn generation(){
         let a=number(42,32).unwrap();assert!(a.grade.solved);assert_eq!(a.certificate.count,1);
         let b=picture(42,5,5).unwrap();assert!(b.grade.solved);assert_eq!(b.certificate.count,1);
