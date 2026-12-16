@@ -22,7 +22,7 @@ jobs:
           set -euo pipefail
           mkdir evidence
           exe=target/release/puzzlefoundry
-          "$exe" killer-premium ${{ matrix.tier }} 9100000 5 4096 puzzles > evidence/report.json
+          "$exe" killer-premium ${{ matrix.tier }} 9100000 5 32768 puzzles > evidence/report.json
           for p in puzzles/*.json; do "$exe" verify-killer "$p"; node scripts/verify_player_record.mjs "$p"; done
           "$exe" pack-killer puzzles evidence/puzzles.zip
           "$exe" book-killer puzzles "Killer Sudoku - ${{ matrix.tier }}" 6x9 evidence/book.pdf

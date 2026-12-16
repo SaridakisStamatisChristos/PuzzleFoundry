@@ -26,11 +26,11 @@ pub struct Premium{
 }
 fn box_id(i:usize)->usize{(i/27)*3+(i%9)/3}
 fn neighbors(i:usize)->Vec<usize>{(0..81).filter(|&j|killer::adjacent(i,j)).collect()}
-fn partition(solution:&[u8],rng:&mut Rng,large:bool)->Option<Vec<Cage>>{
+fn partition(solution:&[u8],rng:&mut Rng,profile:u8)->Option<Vec<Cage>>{
     // Randomized connected partition with bounded backtracking. The most
     // constrained uncovered cell is selected first, and every candidate
     // cage consists of distinct witness digits. No singleton cages.
-    fn rec(solution:&[u8],rng:&mut Rng,used:&mut[bool;81],out:&mut Vec<Cage>,budget:&mut usize,large:bool)->bool{
+    fn rec(solution:&[u8],rng:&mut Rng,used:&mut[bool;81],out:&mut Vec<Cage>,budget:&mut usize,profile:u8)->bool{
         if *budget==0{return false;}*budget-=1;
         if used.iter().all(|&x|x){return true;}
         let mut free:Vec<_>=(0..81).filter(|&i|!used[i]).collect();
@@ -46,20 +46,22 @@ fn partition(solution:&[u8],rng:&mut Rng,large:bool)->Option<Vec<Cage>>{
             }}
             for j in near{cells.push(j);grow(s,used,cells,out,max);cells.pop();}
         }
-        grow(solution,used,&mut vec![start],&mut options,if large{4}else{3});
+        grow(solution,used,&mut vec![start],&mut options,if profile==0{3}else{4});
         rng.shuffle(&mut options);
         // Prefer short cages for the easy and medium editions.
-        if !large{options.sort_by_key(|c|c.len());}
+        if profile==0{options.sort_by_key(|c|c.len());}
+        else if profile<=4{options.sort_by_key(|c|{let target=c.iter().map(|&i|solution[i] as u32).sum();let combinations=killer::tuples(c.len(),target).len();let cross=c.iter().any(|&i|box_id(i)!=box_id(c[0]));let penalty=if profile==4 && !cross{12}else{0};(combinations+penalty+if profile==2{c.len()*6}else{0})/if profile==3{8}else{3}});}
+        else if profile==5{options.sort_by_key(|c|c.len().abs_diff(3));}
         for c in options{
             for &i in &c{used[i]=true;}
             let target=c.iter().map(|&i|solution[i]as u32).sum();
             out.push(Cage{cells:c.clone(),target});
-            if rec(solution,rng,used,out,budget,large){return true;}
+            if rec(solution,rng,used,out,budget,profile){return true;}
             out.pop();for &i in &c{used[i]=false;}
         }false
     }
     let mut out=vec![];
-    if !rec(solution,rng,&mut[false;81],&mut out,&mut 3000,large){return None;}
+    if !rec(solution,rng,&mut[false;81],&mut out,&mut 3000,profile){return None;}
     out.sort_by_key(|c|c.cells[0]);Some(out)
 }
 fn apply(d:&mut[u32],r:&Rule,method:&str,cells:&[usize],unit:Option<usize>,target:Option<u32>,steps:&mut Vec<Step>)->Result<bool,String>{
@@ -150,7 +152,7 @@ fn previous(t:Tier)->Option<Tier>{match t{Tier::Easy=>None,Tier::Medium=>Some(Ti
 fn candidate(seed:u64,target:Tier)->Result<Option<Premium>,String>{
     let mut rng=Rng::new(seed);let mut solution=vec![0;81];
     if !sample_grid(&mut solution,&mut rng){return Err("grid sampling failed".into());}
-    let Some(cages)=partition(&solution,&mut rng,target!=Tier::Easy)else{return Ok(None);};
+    let Some(cages)=partition(&solution,&mut rng,if target==Tier::Easy{0}else{1+(seed%7) as u8})else{return Ok(None);};
     let t=deduce(&cages,target)?;
     if !t.solved||tier(&t)!=target||t.solution!=solution{return Ok(None);}
     if let Some(low)=previous(target){if deduce(&cages,low)?.solved{return Ok(None);}}
@@ -207,7 +209,7 @@ mod tests{
     use super::*;
     #[test]fn partition_and_derived_arithmetic(){
         let mut rng=Rng::new(7);let mut s=vec![0;81];assert!(sample_grid(&mut s,&mut rng));
-        let c=partition(&s,&mut rng,true).unwrap();assert!(killer::model(&c).unwrap().accepts(&s));
+        let c=partition(&s,&mut rng,6).unwrap();assert!(killer::model(&c).unwrap().accepts(&s));
         for x in killer::derived(&c){assert_eq!(x.cells.iter().map(|&i|s[i]as u32).sum::<u32>(),x.target);}
         let mut bad=c.clone();let duplicate=bad[0].cells[0];bad[0].cells.push(duplicate);assert!(killer::model(&bad).is_err());
         let mut rot=c.clone();for c in &mut rot{for i in &mut c.cells{*i=80-*i;}c.cells.sort_unstable();}rot.sort_by_key(|c|c.cells[0]);assert_eq!(canonical(&c),canonical(&rot));
