@@ -82,3 +82,6 @@
 
 ## Graph compilation repair
 - Run 49799209507 failed before tests on all platforms with Rust E0689 (ambiguous numeric type in graph layout abs_diff). Explicit usize dimensions/endpoints fix the reported error. Existing graph tests and proof gates retained.
+
+## Fleet and bridge presets (CI pending)
+- Ships: 4x4 occupancy board, fleet of one domino and two singleton ships, no diagonal contact, exact occupied adjacency count, row/column clues. Bridges: eight perimeter islands, zero-to-two bridges per link, two potentially crossing interior links with exclusion, exact island degrees and connected active links. Both use explicit auxiliary variables, exact finite-domain count and independently replayed SAT proof. These are small clue-assisted rule-sheet puzzles, not yet conventional graphical editions. Added two initial genre types (15 total). Tests use seeds 7 and 42; new CI pending.

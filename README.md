@@ -77,3 +77,5 @@ Larger presets: diagonal-9, thermometer-9, killer-9, arrow-9, jigsaw-9, cage-ari
 Graph connectivity DSL: `connected 2 0 1 2 : 0-1 1-2` requires the nonempty set of cells with value 2 to induce a connected subgraph on the listed undirected links (maximum 64 vertices). Other values are inactive. The 10,000-puzzle corpus passed at checkpoint `80b387e` ([evidence](https://github.com/SaridakisStamatisChristos/PuzzleFoundry/actions/runs/49798409311)).
 
 Graph presets: `loop-3`, `knight-path`, `king-path` use the edge-selection format (1 absent, 2 present) with explicit edge-to-vertex rule sheets. They require a single connected loop or Hamiltonian path, not disconnected subtours.
+
+Initial fleet and bridge presets: `ships-4` (one domino and two singleton ships on 4x4 board), `bridges-8` (eight islands, bridge counts, crossing exclusion and connectivity). Both use explicit rule-sheet encodings and may retain givens; native graphical editions remain future work.

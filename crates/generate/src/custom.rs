@@ -3,6 +3,7 @@
 use super::Rng;
 mod full;
 mod graph;
+mod fleet;
 use genres::custom::{CustomPuzzle,block_model,jigsaw_model};
 use rules::{Model,Rule};
 use serde::{Serialize,Deserialize};
@@ -69,7 +70,7 @@ fn from_solution(name:&str,width:usize,height:usize,m:Model,solution:Vec<u8>,see
     if trace.is_empty(){return Err("trivial custom puzzle".into());}
     let exact=solver::count(&p.model,&p.givens,2)?;
     if exact.count!=1||exact.first.as_ref()!=Some(&solution){return Err("custom exact verification failed".into());}
-    let proof=if p.model.rules.iter().any(|r|matches!(r,Rule::Connected{..})){
+    let proof=if name=="ships-4"||p.model.rules.iter().any(|r|matches!(r,Rule::Connected{..})){
         // The exact enumerator has supplied a witness. Independent SAT proof
         // is built from checked candidate-removal hints rather than branching
         // unnecessarily over existential connectivity auxiliaries.
@@ -116,6 +117,8 @@ fn star_model()->Result<Model,String>{
 /// Rule-driven initial variants. Small grids are intentionally bounded;
 /// the generic block/region model constructors also support larger grids.
 pub fn preset(name:&str,seed:u64)->Result<CustomEntry,String>{
+    if name=="ships-4"{return fleet::ships(seed);}
+    if name=="bridges-8"{return fleet::bridges(seed);}
     if rules::graph::layout(name).is_some(){return graph::preset(name,seed);}
     if name.ends_with("-9")||name.ends_with("-6")||name.ends_with("-8"){return full::preset(name,seed);}
     let mut rng=Rng::new(seed);

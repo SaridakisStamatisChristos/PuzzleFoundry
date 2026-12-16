@@ -11,6 +11,22 @@ pub fn rule_lines(p:&CustomPuzzle,max_chars:usize)->Result<Vec<String>,String>{
     if max_chars<30{return Err("rule sheet width too narrow".into());}
     let mut lines=vec![format!("Fill each cell with a number from 1 to {}.",p.model.order),
         "Use every rule below. R = row, C = column.".into()];
+    if p.name=="ships-4"&&p.model.cells==40&&p.width==8{
+        lines.push("Fleet encoding: variables 1-16 are the 4x4 board in row-major order.".into());
+        lines.push("1 = empty, 2 = ship. One length-2 ship and two length-1 ships.".into());
+        let mut k=16;
+        for a in 0..16usize{for b in a+1..16usize{
+            if (a/4).abs_diff(b/4)+(a%4).abs_diff(b%4)==1{
+                lines.push(format!("{}: occupancy pair at board {} and {}.",coordinate(k,p.width),coordinate(a,4),coordinate(b,4)));k+=1;
+            }
+        }}
+    }
+    if p.name=="bridges-8"&&p.model.cells==20&&p.width==10{
+        lines.push("Bridge encoding: top row = multiplicity plus one; bottom row = active flags.".into());
+        lines.push("Eight islands numbered clockwise from upper left; links 1-8 join consecutive islands.".into());
+        lines.push("Link 9 joins islands 2 and 6; link 10 joins islands 4 and 8. They cannot cross.".into());
+        lines.push("Island positions: (0,0),(2,0),(4,0),(4,2),(4,4),(2,4),(0,4),(0,2).".into());
+    }
     if let Some(layout)=rules::graph::recognized(&p.name,&p.model){
         lines.push("Edge selection: 1 = absent, 2 = present.".into());
         if let (Some(a),Some(b))=(layout.start,layout.end){
