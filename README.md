@@ -63,3 +63,5 @@ cargo run -p puzzlefoundry -- pack-custom arrow-pack arrow.zip
 cargo run -p puzzlefoundry -- book-custom arrow-pack "Arrow puzzles" 6x9 arrow.pdf
 ```
 The generic renderer is intentionally not a claim of genre-specific print design. It checks the proof and CLI also replays the deduction trace and independent count.
+
+Classic Sudoku canonical keys are now versioned `number-v2` and cover band/stack permutations, rows/columns within each, transpose and digit relabeling. Historical local feed records are re-keyed from their puzzle payload during duplicate checks. General rule-isomorphism detection remains outstanding.

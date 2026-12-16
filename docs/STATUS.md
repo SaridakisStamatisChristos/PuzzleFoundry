@@ -50,3 +50,6 @@
 
 ## Watched-literal CDCL (CI pending)
 - Two watched literals, queued propagation, explicit assertion after first-UIP backjump, randomized brute-force differential tests and optional CLI proof path. Production DPLL is retained until qualification. Full-clause branch selection, no temporary assumptions or restarts yet.
+
+## Sudoku canonicalization v2 (CI pending)
+- Exact lexicographic canonical form under all 3,359,232 standard positional symmetries and arbitrary digit relabeling, with safe prefix pruning. Exhaustive unpruned comparison and transformed-grid fixtures added. Feed migration recomputes prior keys from historical payloads and accepts legacy incoming canonical records. Custom-rule general isomorphism still not covered.

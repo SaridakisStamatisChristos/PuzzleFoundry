@@ -22,7 +22,7 @@ pub fn deliver(root:&Path,customer:&str,date:&str,entry:&Entry)->Result<PathBuf,
     let lock=root.join(".lock");fs::create_dir(&lock).map_err(|e|format!("feed locked: {e}"))?;let _lock=Lock(lock);
     let key=entry.puzzle.canonical()?;
     let cert=entry.puzzle.certify()?;
-    if key!=entry.canonical||cert.solution!=entry.certificate.solution||entry.certificate.count!=1{return Err("entry evidence mismatch".into());}
+    if (key!=entry.canonical&&entry.puzzle.legacy_canonical()?!=entry.canonical)||cert.solution!=entry.certificate.solution||entry.certificate.count!=1{return Err("entry evidence mismatch".into());}
     // Recompute grade rather than trusting supplied trace.
     let fresh_grade=grade::grade(&entry.puzzle)?;
     if !fresh_grade.solved||fresh_grade.trace.is_empty(){return Err("puzzle not logic-solvable".into());}
@@ -34,7 +34,12 @@ pub fn deliver(root:&Path,customer:&str,date:&str,entry:&Entry)->Result<PathBuf,
         if path.file_name().and_then(|s|s.to_str()).is_some_and(|s|s.starts_with('.')){continue;}
         if !fs::symlink_metadata(&path).map_err(err)?.file_type().is_dir(){return Err("unexpected feed root entry".into());}
         let manifest:Manifest=serde_json::from_slice(&fs::read(path.join("manifest.json")).map_err(err)?).map_err(err)?;
-        if manifest.keys.contains(&key){return Err("puzzle already delivered to a customer".into());}
+        // Recompute current canonical keys from historical payloads rather than
+        // comparing incompatible v1/v2 keys. Corrupt/missing records fail closed.
+        let prior:Entry=serde_json::from_slice(&fs::read(path.join("puzzle.json")).map_err(err)?).map_err(err)?;
+        let prior_key=prior.puzzle.canonical()?;
+        if !manifest.keys.contains(&prior.canonical){return Err("manifest key mismatch".into());}
+        if prior_key==key{return Err("puzzle already delivered to a customer".into());}
     }
     let final_path=root.join(format!("{customer}--{date}"));
     if final_path.exists(){return Err("delivery already exists".into());}

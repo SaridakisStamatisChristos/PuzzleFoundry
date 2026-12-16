@@ -1,4 +1,5 @@
 use serde::{Serialize,Deserialize};
+mod canonical;
 use solver::{Search,picture::Picture};
 #[derive(Clone,Debug,Serialize,Deserialize)]
 #[serde(tag="genre",rename_all="snake_case")]
@@ -39,9 +40,13 @@ impl Puzzle{
         let (primary,independent)=match self{Self::NumberPlacement{..}=>("finite-domain-mrv","algorithm-x"),Self::PictureGrid{..}=>("line-domain-mrv","row-prefix-automaton")};
         Ok(Certificate{primary:primary.into(),independent:independent.into(),count:1,solution:a.first.ok_or("missing witness")?,primary_nodes:a.nodes,independent_nodes:b.nodes})
     }
-    /// Canonical encoding under square/rectangular dihedral transforms, and digit relabeling for number placement.
-    /// This does not yet include all Sudoku row/band/column/stack permutations.
+    /// Full standard Sudoku symmetry group; picture grids use rectangular dihedral symmetry.
     pub fn canonical(&self)->Result<String,String>{
+        if let Self::NumberPlacement{givens}=self{return canonical::sudoku(givens);}
+        self.legacy_canonical()
+    }
+    /// Historical v1 key used for validating old records during migration.
+    pub fn legacy_canonical(&self)->Result<String,String>{
         let (h,w,cells)=match self{
             Self::NumberPlacement{givens}=>{
                 if givens.len()!=81||givens.iter().any(|&x|x>9){return Err("invalid givens".into());}
