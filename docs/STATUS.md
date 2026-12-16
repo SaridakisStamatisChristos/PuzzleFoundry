@@ -111,3 +111,6 @@
 
 ## Static storefront (CI pending)
 - Local static catalogue with free player entry, four proposed product categories and strict operator-provided Stripe-hosted URL validation. No checkout enabled, no deployed site, no payment verification or fulfillment service. Tests reject malformed and lookalike domains. Commercial operation remains unqualified and requires actual merchant configuration and secure fulfillment.
+
+## Isolated public storefront edition (qualification pending)
+- Existing storefront checkpoint 440e0f6 preserved (Linux/Windows jobs succeeded, macOS cancelled). Added proof-gated sample generation, downloadable SVG/PDF/ZIP assets, checksum manifest, explicit static public-file allowlist and CI artifact build. Five free sample presets, no private delivery inputs, no payment or hosting actions. Live checkout, verified fulfillment, commercial terms and actual deployment still require merchant setup.

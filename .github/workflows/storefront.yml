@@ -1,0 +1,30 @@
+name: Public storefront qualification
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/foundry-core]
+    paths:
+      - 'site/**'
+      - 'player/**'
+      - 'scripts/build_public_site.py'
+      - 'scripts/test_public_site.py'
+      - '.github/workflows/storefront.yml'
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install 1.85.0 --profile minimal
+      - run: cargo +1.85.0 build --release -p puzzlefoundry
+      - run: node site/test.mjs
+      - run: python3 scripts/build_public_site.py target/release/puzzlefoundry public-edition
+      - run: python3 scripts/test_public_site.py public-edition
+      - run: node --check public-edition/site/samples.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-storefront
+          path: public-edition/
+          if-no-files-found: error
