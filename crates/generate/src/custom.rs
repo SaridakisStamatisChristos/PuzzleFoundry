@@ -84,7 +84,7 @@ pub fn preset(name:&str,seed:u64)->Result<CustomEntry,String>{
     let mut m=match name{
         "diagonal"=>block_model(2,true)?,
         "thermometer"|"killer"=>block_model(2,false)?,
-        "jigsaw"=>jigsaw_model(4,&[0,0,0,1,0,2,1,1,2,2,3,1,2,3,3,3])?,
+        "jigsaw"=>jigsaw_model(4,&[0,1,1,1,0,0,0,1,2,2,3,3,2,2,3,3])?,
         _=>return Err("unknown variant: diagonal, thermometer, killer, jigsaw".into()),
     };
     let solution=random_solution(&m,&mut rng)?;
@@ -114,7 +114,7 @@ mod tests{
     use super::*;
     #[test]fn presets(){
         for name in ["diagonal","thermometer","killer","jigsaw"]{
-            let e=preset(name,7).unwrap();e.puzzle.verify(&e.proof).unwrap();
+            let e=preset(name,7).unwrap_or_else(|e|panic!("{name}: {e}"));e.puzzle.verify(&e.proof).unwrap();
             assert!(!e.trace.is_empty());assert!(e.puzzle.model.accepts(&e.proof.solution));
         }
     }

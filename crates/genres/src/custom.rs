@@ -88,6 +88,14 @@ mod tests{
         assert_eq!(proof.solution,vec![1,2]);
         let mut forged=proof;forged.solution.reverse();assert!(p.verify(&forged).is_err());
     }
+    #[test]fn jigsaw_preset_exact_count(){
+        let map=[0,1,1,1,0,0,0,1,2,2,3,3,2,2,3,3];
+        let model=jigsaw_model(4,&map).unwrap();
+        assert_eq!(solver::count(&model,&[0;16],577).unwrap().count,144);
+        let invalid_layout=[0,0,0,1,0,2,1,1,2,2,3,1,2,3,3,3];
+        let model=jigsaw_model(4,&invalid_layout).unwrap();
+        assert_eq!(solver::count(&model,&[0;16],577).unwrap().count,0);
+    }
     #[test]fn jigsaw_validation(){
         let valid=[0,0,1,1,0,0,1,1,2,2,3,3,2,2,3,3];
         assert!(jigsaw_model(4,&valid).is_ok());
