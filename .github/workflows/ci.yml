@@ -28,6 +28,10 @@ jobs:
       - run: cargo +1.85.0 run -p puzzlefoundry -- check-proof sample-number/00001.json number-proof.json
       - run: cargo +1.85.0 run -p puzzlefoundry -- prove sample-picture/00001.json picture-proof.json
       - run: cargo +1.85.0 run -p puzzlefoundry -- check-proof sample-picture/00001.json picture-proof.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant diagonal 7 diagonal.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom diagonal.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-custom examples/ordered-cage.rules 2 1 7 0 custom.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom custom.json
       - name: Validate archive and PDF structure
         shell: bash
         run: python3 -c "import zipfile; z=zipfile.ZipFile('picture.zip'); assert z.testzip() is None and len(z.namelist()) == 10; assert open('book.pdf','rb').read().startswith(b'%PDF-1.4')"

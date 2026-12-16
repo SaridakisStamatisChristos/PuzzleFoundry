@@ -41,3 +41,12 @@ cargo run -p puzzlefoundry -- check-proof number-pack/00001.json uniqueness.json
 See [proof semantics and limits](docs/PROOFS.md).
 
 Number grading now records assignments and candidate eliminations from singles, locked candidates, naked pairs/triples and X-Wing. Five heuristic score bands are not a measured solve-time model.
+
+## Custom rule puzzles and initial variant presets
+```sh
+cargo run -p puzzlefoundry -- generate-variant diagonal 7 diagonal.json
+cargo run -p puzzlefoundry -- verify-custom diagonal.json
+cargo run -p puzzlefoundry -- generate-custom examples/ordered-cage.rules 2 1 7 0 custom.json
+cargo run -p puzzlefoundry -- verify-custom custom.json
+```
+Presets: `diagonal`, `thermometer`, `killer`, `jigsaw` (4x4). The JSON path includes a checked RUP proof and rule-indexed deduction trace. Custom variants are not yet integrated with the built-in publishing formats.

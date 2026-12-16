@@ -1,0 +1,4 @@
+# Two-cell ordered cage. Unique solution: 1, 2.
+domain 3 2
+sum 3 0 1
+less 0 1

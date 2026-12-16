@@ -26,3 +26,8 @@
 ## Human grading expansion (CI pending)
 - Persistent candidate masks, naked and hidden singles, pointing/claiming locked candidates, naked pairs/triples and row/column X-Wing.
 - Trace records assignments and eliminations separately, with supporting cells. Five heuristic difficulty levels; chains, coloring, uniqueness techniques and empirical calibration remain outstanding.
+
+## Rule-defined catalogue expansion (CI pending)
+- Custom finite-domain puzzle interchange, randomized model sampling, clue removal with no-guess constraint trace, exact finite-domain count and independently checked CNF uniqueness proof.
+- Four initial 4x4 presets: diagonal, thermometer (two-cell increasing segments), killer (horizontal two-cell sum cages), connected jigsaw regions. Separate JSON CLI; not yet integrated with SVG/PDF/book/feed/player, nor a full 9x9 variant catalogue.
+- General rule canonical key sorts rules and indices but does not detect isomorphism. Custom deduction traces are not calibrated human difficulty grades.

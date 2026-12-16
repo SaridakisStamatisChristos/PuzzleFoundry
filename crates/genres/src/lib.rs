@@ -80,3 +80,5 @@ mod tests{
         let blank=Puzzle::NumberPlacement{givens:vec![0;81]};assert!(blank.certify().is_err());
     }
 }
+
+pub mod custom;

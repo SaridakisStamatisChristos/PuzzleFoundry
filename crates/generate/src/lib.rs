@@ -99,3 +99,5 @@ mod tests{
         assert_eq!(number(42,32).unwrap().canonical,a.canonical);
     }
 }
+
+pub mod custom;

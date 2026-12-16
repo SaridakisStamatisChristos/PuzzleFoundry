@@ -78,11 +78,29 @@ fn run(a:&[String])->Result<(),String>{
             let e:generate::Entry=serde_json::from_str(&fs::read_to_string(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
             println!("{}",feed::deliver(Path::new(root),customer,date,&e)?.display());
         }
+        ["generate-variant",name,seed,out]=>{
+            let e=generate::custom::preset(name,number(seed)?)?;
+            write_new(Path::new(out),&json(&e)?)?;
+        }
+        ["generate-custom",path,width,height,seed,min_clues,out]=>{
+            let m=rules::parse(&fs::read_to_string(path).map_err(|e|e.to_string())?)?;
+            let n=|s:&str|usize::try_from(number(s)?).map_err(|_|"integer overflow".to_string());
+            let e=generate::custom::generate(m,n(width)?,n(height)?,"custom",number(seed)?,n(min_clues)?)?;
+            write_new(Path::new(out),&json(&e)?)?;
+        }
+        ["verify-custom",path]=>{
+            let e:generate::custom::CustomEntry=serde_json::from_str(&fs::read_to_string(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+            e.puzzle.verify(&e.proof)?;
+            if e.puzzle.key()?!=e.canonical{return Err("custom key mismatch".into());}
+            let fresh=generate::custom::trace(&e.puzzle)?.ok_or("not solved by constraint deductions")?;
+            if serde_json::to_value(fresh).map_err(|e|e.to_string())?!=serde_json::to_value(&e.trace).map_err(|e|e.to_string())?{return Err("custom trace mismatch".into());}
+            println!("valid custom puzzle, uniqueness proof and deduction trace");
+        }
         ["solve-rules",path]=>{
             let m=rules::parse(&fs::read_to_string(path).map_err(|e|e.to_string())?)?;
             println!("{}",json(&solver::count(&m,&vec![0;m.cells],2)?)?);
         }
-        _=>return Err("usage: puzzlefoundry generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | check-proof FILE PROOF | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | feed ROOT CUSTOMER YYYY-MM-DD FILE | solve-rules FILE".into()),
+        _=>return Err("usage: puzzlefoundry generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | check-proof FILE PROOF | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | verify-custom FILE | solve-rules FILE".into()),
     }Ok(())
 }
 fn main(){if let Err(e)=run(&std::env::args().skip(1).collect::<Vec<_>>()){eprintln!("{e}");std::process::exit(2);}}
