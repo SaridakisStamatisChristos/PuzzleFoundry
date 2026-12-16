@@ -1,3 +1,4 @@
+mod advanced;
 //! Sudoku techniques operate on persistent candidate masks. Every removal is
 //! derived from a unit, intersection, naked subset or two-line fish.
 use super::{Step,Action};
@@ -33,7 +34,7 @@ impl State{
     }
     fn place(&mut self,i:usize,v:u8,t:&str,support:Vec<usize>,trace:&mut Vec<Step>)->Result<(),String>{
         let total=self.total();self.assign(i,v)?;
-        trace.push(Step{technique:t.into(),cell:i,value:v,candidates:total,action:Action::Assign,supporting_cells:support});
+        trace.push(Step{technique:t.into(),cell:i,value:v,candidates:total,action:Action::Assign,supporting_cells:support,chain:vec![]});
         Ok(())
     }
     fn remove(&mut self,i:usize,v:u8,t:&str,support:&[usize],trace:&mut Vec<Step>)->Result<bool,String>{
@@ -41,7 +42,7 @@ impl State{
         if self.values[i]!=0||self.domains[i]&b==0{return Ok(false);}
         let total=self.total();self.domains[i]&=!b;
         if self.domains[i]==0{return Err("deduction removed all candidates".into());}
-        trace.push(Step{technique:t.into(),cell:i,value:v,candidates:total,action:Action::Eliminate,supporting_cells:support.to_vec()});
+        trace.push(Step{technique:t.into(),cell:i,value:v,candidates:total,action:Action::Eliminate,supporting_cells:support.to_vec(),chain:vec![]});
         Ok(true)
     }
     fn singles(&mut self,trace:&mut Vec<Step>)->Result<bool,String>{
@@ -74,7 +75,7 @@ impl State{
         Ok(false)
     }
     fn subsets(&mut self,k:u32,trace:&mut Vec<Step>)->Result<bool,String>{
-        let t=if k==2{"naked-pair"}else{"naked-triple"};
+        let t=match k{2=>"naked-pair",3=>"naked-triple",_=>"naked-quad"};
         for g in self.groups.clone(){
             let cells:Vec<_>=g.iter().copied().filter(|&i|self.values[i]==0&&self.domains[i].count_ones()<=k).collect();
             for mask in 1u16..(1u16<<cells.len()){
@@ -117,7 +118,8 @@ pub fn deduct(givens:&[u8],trace:&mut Vec<Step>)->Result<bool,String>{
     let mut s=State::new(givens)?;
     loop{
         if !s.values.contains(&0){return Ok(rules::sudoku_model().accepts(&s.values));}
-        if s.singles(trace)?||s.locked(trace)?||s.subsets(2,trace)?||s.subsets(3,trace)?||s.xwing(trace)?{continue;}
+        // Preserve the v0.1 deduction order for previously published records.
+        if s.singles(trace)?||s.locked(trace)?||s.subsets(2,trace)?||s.subsets(3,trace)?||s.xwing(trace)?||s.hidden(2,trace)?||s.hidden(3,trace)?||s.subsets(4,trace)?||s.hidden(4,trace)?||s.fish(3,trace)?||s.wing(false,trace)?||s.wing(true,trace)?||s.fish(4,trace)?||s.alternating(trace)?{continue;}
         return Ok(false);
     }
 }
@@ -149,4 +151,36 @@ mod tests{
         let mut t=vec![];assert!(deduct(&g,&mut t).unwrap());
         for s in t{match s.action{Action::Assign=>assert_eq!(s.value,exact[s.cell]),Action::Eliminate=>assert_ne!(s.value,exact[s.cell])}}
     }
+}
+
+pub fn replay(givens:&[u8],g:&super::Grade,solution:&[u8])->Result<(),String>{
+    if !g.solved||solution.len()!=81||!rules::sudoku_model().accepts(solution){return Err("invalid replay witness".into());}
+    let mut s=State::new(givens)?;
+    if givens.iter().zip(solution).any(|(&a,&b)|a!=0&&a!=b){return Err("givens contradict witness".into());}
+    for step in &g.trace{
+        let i=step.cell;let v=step.value;
+        if i>=81||!(1..=9).contains(&v)||s.values[i]!=0||s.domains[i]&bit(v)==0||step.candidates!=s.total()||step.supporting_cells.iter().any(|&j|j>=81){return Err("invalid trace state".into());}
+        if step.technique=="alternating-chain"{
+            if step.chain.len()<2||step.chain.len()>17{return Err("invalid chain length".into());}
+            let start=(i*9+v as usize)as i32;
+            let expected=if step.action==Action::Eliminate{start}else{-start};
+            if step.chain.first()!=Some(&expected)||step.chain.last()!=Some(&-expected){return Err("invalid chain endpoints".into());}
+            let edges=s.implications();
+            for pair in step.chain.windows(2){
+                let a=advanced::node(pair[0]).ok_or("invalid chain literal")?;
+                let b=advanced::node(pair[1]).ok_or("invalid chain literal")?;
+                if !edges[a].contains(&b){return Err("invalid implication edge".into());}
+            }
+        }else if !step.chain.is_empty(){return Err("unexpected chain".into());}
+        match step.action{
+            Action::Assign=>{if solution[i]!=v{return Err("assignment contradicts witness".into());}s.assign(i,v)?;}
+            Action::Eliminate=>{if solution[i]==v{return Err("elimination contradicts witness".into());}s.domains[i]&=!bit(v);if s.domains[i]==0{return Err("empty replay domain".into());}}
+        }
+    }
+    if s.values!=solution{return Err("incomplete trace replay".into());}
+    // Replay the deterministic named techniques too, so no supplied trace can
+    // relabel an arbitrary witness-consistent move as a logical deduction.
+    let mut fresh=vec![];
+    if !deduct(givens,&mut fresh)?||serde_json::to_value(fresh).map_err(|e|e.to_string())?!=serde_json::to_value(&g.trace).map_err(|e|e.to_string())?{return Err("deduction trace mismatch".into());}
+    Ok(())
 }
