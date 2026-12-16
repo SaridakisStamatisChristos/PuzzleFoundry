@@ -68,3 +68,5 @@ Classic Sudoku canonical keys are now versioned `number-v2` and cover band/stack
 
 ## Offline player
 Serve the repository with `python -m http.server 8000` and open `http://localhost:8000/player/`. Import generated JSON or try the built-in samples. No external API or automatic analytics. See [player documentation](player/README.md).
+
+Larger presets: diagonal-9, thermometer-9, killer-9, arrow-9, jigsaw-9, cage-arithmetic-6, cross-sum-6, star-placement-8. Existing small variants remain available. CDCL is now the default for publishing proofs, retaining the independent RUP checker and reference DPLL library.

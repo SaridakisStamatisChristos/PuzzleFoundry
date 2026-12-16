@@ -56,3 +56,7 @@
 
 ## Offline player (CI pending)
 - Dependency-free browser player for both built-in and all rule-defined JSON formats. Independent completed-board constraint validation, clue-preserving edits, undo/reset, optional witness hints, keyboard navigation and manual anonymous timing export. Local static hosting; no automatic telemetry, proof verification in browser, deployment, paid storefront or browser E2E qualification yet.
+
+## Full-size variants and CDCL promotion (CI pending)
+- Previous checkpoint fa153579 passed all three platforms (run 49788207508). Promote watched CDCL to publication proof generation; independent RUP checking unchanged, reference DPLL remains available.
+- Added five 9x9 number variants (diagonal, thermometer, killer, arrow, jigsaw), 6x6 cage arithmetic and rectangular cross-sum, 8x8 star placement. Preserve smaller presets. Larger variants retain digit givens and sound deduction gates; cross-sum/star formats remain simplified rather than conventional blocked/region formats. Full-size batch throughput and advanced difficulty qualification not yet established.

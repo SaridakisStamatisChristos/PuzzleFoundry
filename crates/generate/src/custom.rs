@@ -1,6 +1,7 @@
 //! Preset and user-defined finite-domain puzzle generation. Resource-bounded
 //! random sampling and exact dual validation before returning a record.
 use super::Rng;
+mod full;
 use genres::custom::{CustomPuzzle,block_model,jigsaw_model};
 use rules::{Model,Rule};
 use serde::{Serialize,Deserialize};
@@ -107,6 +108,7 @@ fn star_model()->Result<Model,String>{
 /// Rule-driven initial variants. Small grids are intentionally bounded;
 /// the generic block/region model constructors also support larger grids.
 pub fn preset(name:&str,seed:u64)->Result<CustomEntry,String>{
+    if name.ends_with("-9")||name.ends_with("-6")||name.ends_with("-8"){return full::preset(name,seed);}
     let mut rng=Rng::new(seed);
     let mut m=match name{
         "diagonal"=>block_model(2,true)?,

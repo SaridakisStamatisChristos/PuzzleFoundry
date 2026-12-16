@@ -17,10 +17,10 @@ impl CustomPuzzle{
         // Obtain the initial witness using bounded SAT; prove uniqueness with a
         // fresh formula and blocked primary variables.
         let formula=sat::finite(&self.model,&self.givens)?;
-        let sat::Outcome::Sat(a)=sat::solve(&formula)? else{return Err("no solution".into());};
+        let sat::Outcome::Sat(a)=sat::cdcl::Session::new(&formula).solve()? else{return Err("no solution".into());};
         let solution:Vec<u8>=(0..self.model.cells).map(|i|(1..=self.model.order).find(|&v|a[i*self.model.order as usize+v as usize]==1).unwrap_or(0)).collect();
         let blocked=sat::finite_block(&self.model,&self.givens,&solution)?;
-        sat::prove_blocked(&blocked,solution)
+        sat::prove_blocked_cdcl(&blocked,solution)
     }
     pub fn verify(&self,p:&UniqueProof)->Result<(),String>{
         self.validate()?;

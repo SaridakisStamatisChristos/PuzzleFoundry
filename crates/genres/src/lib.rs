@@ -19,7 +19,7 @@ impl Puzzle{
     }
     pub fn prove_witness(&self,solution:Vec<u8>)->Result<solver::sat::UniqueProof,String>{
         let formula=self.blocked(&solution)?;
-        solver::sat::prove_blocked(&formula,solution)
+        solver::sat::prove_blocked_cdcl(&formula,solution)
     }
     pub fn prove_cdcl(&self)->Result<solver::sat::UniqueProof,String>{
         let cert=self.certify()?;
