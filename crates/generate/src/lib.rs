@@ -48,8 +48,7 @@ pub fn number(seed:u64,min_clues:usize)->Result<Entry,String>{
         let j=80-i;let removed=if i==j{1}else{2};
         if clues-removed<min_clues{continue;}
         let a=givens[i];let b=givens[j];givens[i]=0;givens[j]=0;
-        let p=Puzzle::NumberPlacement{givens:givens.clone()};
-        if solver::count(&model,&givens,2)?.count==1&&grade::grade(&p)?.solved{clues-=removed;}else{givens[i]=a;givens[j]=b;}
+        if solver::count(&model,&givens,2)?.count==1&&grade::legacy_sudoku_solved(&givens)?{clues-=removed;}else{givens[i]=a;givens[j]=b;}
     }
     finish(seed,Puzzle::NumberPlacement{givens})
 }
@@ -110,3 +109,5 @@ mod tests{
 }
 
 pub mod custom;
+
+pub mod sudoku;

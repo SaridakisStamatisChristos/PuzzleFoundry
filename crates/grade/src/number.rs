@@ -1,6 +1,6 @@
-mod advanced;
 //! Sudoku techniques operate on persistent candidate masks. Every removal is
 //! derived from a unit, intersection, naked subset or two-line fish.
+mod advanced;
 use super::{Step,Action};
 use rules::Rule;
 fn bit(v:u8)->u16{1<<(v-1)}
@@ -114,12 +114,15 @@ impl State{
         Ok(false)
     }
 }
-pub fn deduct(givens:&[u8],trace:&mut Vec<Step>)->Result<bool,String>{
+pub fn deduct(givens:&[u8],trace:&mut Vec<Step>)->Result<bool,String>{deduct_mode(givens,trace,true)}
+pub fn deduct_legacy(givens:&[u8],trace:&mut Vec<Step>)->Result<bool,String>{deduct_mode(givens,trace,false)}
+fn deduct_mode(givens:&[u8],trace:&mut Vec<Step>,advanced:bool)->Result<bool,String>{
     let mut s=State::new(givens)?;
     loop{
         if !s.values.contains(&0){return Ok(rules::sudoku_model().accepts(&s.values));}
         // Preserve the v0.1 deduction order for previously published records.
-        if s.singles(trace)?||s.locked(trace)?||s.subsets(2,trace)?||s.subsets(3,trace)?||s.xwing(trace)?||s.hidden(2,trace)?||s.hidden(3,trace)?||s.subsets(4,trace)?||s.hidden(4,trace)?||s.fish(3,trace)?||s.wing(false,trace)?||s.wing(true,trace)?||s.fish(4,trace)?||s.alternating(trace)?{continue;}
+        if s.singles(trace)?||s.locked(trace)?||s.subsets(2,trace)?||s.subsets(3,trace)?||s.xwing(trace)?{continue;}
+        if advanced&&(s.hidden(2,trace)?||s.hidden(3,trace)?||s.subsets(4,trace)?||s.hidden(4,trace)?||s.fish(3,trace)?||s.wing(false,trace)?||s.wing(true,trace)?||s.fish(4,trace)?||s.alternating(trace)?){continue;}
         return Ok(false);
     }
 }

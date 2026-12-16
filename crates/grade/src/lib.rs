@@ -78,3 +78,6 @@ pub fn sudoku_tier(g:&Grade)->Option<SudokuTier>{
 pub fn verify_sudoku_trace(givens:&[u8],g:&Grade,solution:&[u8])->Result<(),String>{
     number::replay(givens,g,solution)
 }
+
+/// Legacy clue-removal acceptance, preserving v0.1 seeded generation.
+pub fn legacy_sudoku_solved(givens:&[u8])->Result<bool,String>{number::deduct_legacy(givens,&mut vec![])}
