@@ -30,11 +30,53 @@ fn load_custom(path:&Path)->Result<generate::custom::CustomEntry,String>{
     let e=serde_json::from_slice(&fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
     generate::custom::verify_entry(&e)?;Ok(e)
 }
+fn load_killer(path:&Path)->Result<generate::killer::Premium,String>{
+    let p=serde_json::from_slice(&fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+    generate::killer::verify(&p)?;Ok(p)
+}
 fn run(a:&[String])->Result<(),String>{
     let a:Vec<_>=a.iter().map(String::as_str).collect();
     match a.as_slice(){
         ["qualify",genre,seed,count,workers,dir]=>{
             qualify::run(genre,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?,usize::try_from(number(workers)?).map_err(|_|"workers overflow")?,Path::new(dir))?;
+        }
+        ["killer-premium",tier,seed,count,budget,dir]=>{
+            let tier=generate::killer::Tier::parse(tier)?;
+            let n=|s:&str|usize::try_from(number(s)?).map_err(|_|"integer overflow".to_string());
+            let(entries,report)=generate::killer::batch(tier,number(seed)?,n(count)?,n(budget)?)?;
+            let dir=Path::new(dir);fs::create_dir(dir).map_err(|e|format!("output directory must be new: {e}"))?;
+            for(i,e)in entries.iter().enumerate(){
+                let name=format!("{:05}",i+1);
+                write_new(&dir.join(format!("{name}.json")),&json(e)?)?;
+                for(suffix,sol)in [("",false),("-solution",true)]{write_new(&dir.join(format!("{name}{suffix}.svg")),&render::killer::svg(&e.puzzle,&e.proof,sol)?)?;}
+            }println!("{}",json(&report)?);
+        }
+        ["verify-killer",path]=>{load_killer(Path::new(path))?;println!("valid cage-only Killer Sudoku, checked proof and deduction trace");}
+        ["killer-guide",path,out]=>write_new(Path::new(out),&generate::killer::guide(&load_killer(Path::new(path))?)?)?,
+        ["pack-killer",dir,out]=>{
+            let mut entries=vec![];let mut seen=std::collections::HashSet::new();
+            for(i,path)in pack_files(dir)?.iter().enumerate(){
+                let p=load_killer(path)?;if !seen.insert(p.canonical.clone()){return Err("duplicate Killer Sudoku".into());}
+                let name=format!("{:05}",i+1);let trim=render::pdf::Trim::SIX_NINE;
+                entries.push((format!("{name}.json"),json(&p)?.into_bytes()));
+                entries.push((format!("{name}-guide.md"),generate::killer::guide(&p)?.into_bytes()));
+                for(suffix,sol)in [("",false),("-solution",true)]{
+                    entries.push((format!("{name}{suffix}.svg"),render::killer::svg(&p.puzzle,&p.proof,sol)?.into_bytes()));
+                    let page=render::killer::page(&p.puzzle,&p.proof,sol,trim,i+1,p.quality.tier.name())?;
+                    entries.push((format!("{name}{suffix}.pdf"),render::pdf::document(trim,&[page])?));
+                }
+            }write_bytes(Path::new(out),&render::archive::zip(&entries)?)?;
+        }
+        ["book-killer",dir,title,trim,out]=>{
+            let trim=match *trim{"6x9"=>render::pdf::Trim::SIX_NINE,"letter"=>render::pdf::Trim::LETTER,_=>return Err("unknown trim".into())};
+            let mut entries=vec![];let mut seen=std::collections::HashSet::new();
+            for path in pack_files(dir)?{let p=load_killer(&path)?;if !seen.insert(p.canonical.clone()){return Err("duplicate Killer Sudoku".into());}entries.push(p);}
+            entries.sort_by_key(|e|(e.quality.tier,e.trace.steps.len(),e.canonical.clone()));
+            let mut pages=vec![render::pdf::title_page(trim,title,"Cage-only Killer Sudoku. No digit givens.")?];
+            for(i,p)in entries.iter().enumerate(){pages.push(render::killer::page(&p.puzzle,&p.proof,false,trim,i+1,p.quality.tier.name())?);}
+            pages.push(render::pdf::title_page(trim,"Solutions","All puzzles have independently checked uniqueness proofs.")?);
+            for(i,p)in entries.iter().enumerate(){pages.push(render::killer::page(&p.puzzle,&p.proof,true,trim,i+1,p.quality.tier.name())?);}
+            write_bytes(Path::new(out),&render::pdf::document(trim,&pages)?)?;
         }
         ["generate",genre,seed,count,workers,dir]=>{
             let entries=generate::batch(genre,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?,usize::try_from(number(workers)?).map_err(|_|"workers overflow")?)?;
@@ -173,7 +215,7 @@ fn run(a:&[String])->Result<(),String>{
             let m=rules::parse(&fs::read_to_string(path).map_err(|e|e.to_string())?)?;
             println!("{}",json(&solver::count(&m,&vec![0;m.cells],2)?)?);
         }
-        _=>return Err("usage: puzzlefoundry qualify number|picture SEED COUNT WORKERS NEW_DIR | generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | prove-cdcl FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | reserve-purchase ROOT ID RECORDS_DIR | feed-custom ROOT CUSTOMER YYYY-MM-DD FILE | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
+        _=>return Err("usage: puzzlefoundry killer-premium TIER SEED COUNT BUDGET NEW_DIR | verify-killer FILE | killer-guide FILE NEW_MD | pack-killer DIR NEW_ZIP | book-killer DIR TITLE TRIM NEW_PDF | qualify number|picture SEED COUNT WORKERS NEW_DIR | generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | prove-cdcl FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | reserve-purchase ROOT ID RECORDS_DIR | feed-custom ROOT CUSTOMER YYYY-MM-DD FILE | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
     }Ok(())
 }
 fn main(){if let Err(e)=run(&std::env::args().skip(1).collect::<Vec<_>>()){eprintln!("{e}");std::process::exit(2);}}
