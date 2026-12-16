@@ -1,0 +1,16 @@
+# Premium Nonograms
+The legacy picture-grid workflow is unchanged. The separate premium engine accepts 5–50 cells per side, uses DFA forward/backward exact support in O(line length × DFA states), and independently checks a full forced-cell proof using run-placement DAG supports. A complete valid forced grid proves uniqueness. At sizes up to 12×12 the existing SAT compiler and checked RUP proof provide an additional independent certificate; larger premium boards use the independent deduction proof, not a SAT/RUP proof. No recursion through guessed boards in the grading engine; hard/expert tiers use explicit bounded conditional closures, i.e. human-style lookahead, and are not claimed to be assumption-free.
+ 
+Five technique tiers: beginner = at most two line sweeps, easy = three/four, medium = more than four, hard = failed literal with exact line closure, expert = common consequences of both alternatives and a stall under the hard solver. Sweeps and technique labels are algorithmic, not calibrated human difficulty. No false fallback if a target is too rare.
+ 
+Twelve seed-varied analytic silhouettes (animal, vehicle, building, landscape and geometric motifs), bounded boundary variation, density, connectedness, isolated-pixel and silhouette-agreement gates. These are geometric proxies, not measured human recognition. No API, model, GPU or external art assets.
+ 
+```sh
+cargo build --release -p puzzlefoundry
+target/release/puzzlefoundry nonogram-premium mixed 15 15 any 8100000 5 512 puzzles
+target/release/puzzlefoundry verify-nonogram puzzles/00001.json
+target/release/puzzlefoundry pack-nonogram puzzles edition.zip
+target/release/puzzlefoundry book-nonogram puzzles "Hidden pictures" large edition.pdf
+```
+ 
+Use premium-specific publication commands: the legacy pack/feed/commerce proof format is deliberately separate. Packs contain JSON, SVG, PDF, solution artwork and Markdown guides. The puzzle SVG/PDF does not reveal the motif name; JSON contains the witness for optional browser hints. The offline player supports premium boards up to 50×50. Large-print trim is 12×14 inches, not certified for any print vendor. Public storefront, daily feed, commercial integration and real-world calibration are not yet integrated with this premium format. Qualification artifacts document sizes and tier yield.

@@ -215,3 +215,23 @@ mod tests{
         verify(&p[0]).unwrap();p[0].quality.score+=1;assert!(verify(&p[0]).is_err());
     }
 }
+
+pub fn guide(e:&Premium)->Result<String,String>{
+    use std::fmt::Write as _;
+    verify(e)?;
+    let w=e.puzzle.clues.cols.len();let h=e.puzzle.clues.rows.len();
+    let mut out=format!("# Nonogram - {} x {} - {}\n\n## Deduction guide\n\nCoordinates use row then column. Filled = black, empty = white.\n",w,h,e.quality.tier.name());
+    let coord=|i:usize|format!("R{}C{}",i/w+1,i%w+1);
+    for(i,s)in e.proof.steps.iter().enumerate(){
+        let _=write!(out,"\n{}. Wave {}: ",i+1,s.wave);
+        match s.method{
+            logic::Method::Line=>{let _=write!(out,"{} {}: all legal run placements agree on",if s.vertical{"Column"}else{"Row"},s.line+1);}
+            logic::Method::Contradiction=>{let _=write!(out,"Assume {} is {}. Exact line deductions create a contradiction, so force",coord(s.pivot.unwrap()),if s.rejected==Some(2){"filled"}else{"empty"});}
+            logic::Method::Consensus=>{let _=write!(out,"Both alternatives for {} imply the same cells after line deductions: ",coord(s.pivot.unwrap()));}
+        }
+        let _=writeln!(out," {}.",s.assignments.iter().map(|&(i,v)|format!("{}={}",coord(i),if v==2{"filled"}else{"empty"})).collect::<Vec<_>>().join(", "));
+    }
+    let _=writeln!(out,"\n## Revealed picture: {}\n",e.art.theme);
+    for row in e.proof.solution.chunks(w){let _=writeln!(out,"    {}",row.iter().map(|&v|if v==1{'#'}else{'.'}).collect::<String>());}
+    Ok(out)
+}
