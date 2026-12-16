@@ -40,3 +40,5 @@ mod formats;
 pub mod premium;
 
 pub mod nonogram;
+
+pub mod killer;

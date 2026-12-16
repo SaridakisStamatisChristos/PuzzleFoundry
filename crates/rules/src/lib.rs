@@ -136,3 +136,5 @@ mod tests {
         for bad in ["","domain 257 3","domain 3 2\nless 0 0","domain 3 2\nall-different 2","domain 3 2\nsum 9 0 1"] { assert!(parse(bad).is_err()); }
     }
 }
+
+pub mod killer;

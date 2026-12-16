@@ -116,3 +116,5 @@ pub mod premium;
 pub mod sudoku;
 
 pub mod nonogram;
+
+pub mod killer;
