@@ -209,7 +209,7 @@ mod tests{
         let mut rng=Rng::new(7);let mut s=vec![0;81];assert!(sample_grid(&mut s,&mut rng));
         let c=partition(&s,&mut rng,true).unwrap();assert!(killer::model(&c).unwrap().accepts(&s));
         for x in killer::derived(&c){assert_eq!(x.cells.iter().map(|&i|s[i]as u32).sum::<u32>(),x.target);}
-        let mut bad=c.clone();bad[0].cells.push(bad[0].cells[0]);assert!(killer::model(&bad).is_err());
+        let mut bad=c.clone();let duplicate=bad[0].cells[0];bad[0].cells.push(duplicate);assert!(killer::model(&bad).is_err());
         let mut rot=c.clone();for c in &mut rot{for i in &mut c.cells{*i=80-*i;}c.cells.sort_unstable();}rot.sort_by_key(|c|c.cells[0]);assert_eq!(canonical(&c),canonical(&rot));
     }
 }
