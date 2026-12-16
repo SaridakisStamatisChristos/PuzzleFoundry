@@ -2,6 +2,7 @@
 //! random sampling and exact dual validation before returning a record.
 use super::Rng;
 mod full;
+mod graph;
 use genres::custom::{CustomPuzzle,block_model,jigsaw_model};
 use rules::{Model,Rule};
 use serde::{Serialize,Deserialize};
@@ -68,7 +69,14 @@ fn from_solution(name:&str,width:usize,height:usize,m:Model,solution:Vec<u8>,see
     if trace.is_empty(){return Err("trivial custom puzzle".into());}
     let exact=solver::count(&p.model,&p.givens,2)?;
     if exact.count!=1||exact.first.as_ref()!=Some(&solution){return Err("custom exact verification failed".into());}
-    let proof=p.prove()?;p.verify(&proof)?;
+    let proof=if p.model.rules.iter().any(|r|matches!(r,Rule::Connected{..})){
+        // The exact enumerator has supplied a witness. Independent SAT proof
+        // is built from checked candidate-removal hints rather than branching
+        // unnecessarily over existential connectivity auxiliaries.
+        let hints:Vec<_>=trace.iter().flat_map(|s|s.removed.iter().map(|&v|-((s.cell*p.model.order as usize+v as usize)as i32))).collect();
+        solver::sat::guided::finite_guided(&p.model,&p.givens,solution.clone(),&hints)?
+    }else{p.prove()?};
+    p.verify(&proof)?;
     if proof.solution!=solution{return Err("custom SAT witness disagreement".into());}
     let canonical=p.key()?;
     Ok(CustomEntry{seed,puzzle:p,proof,trace,canonical})
@@ -108,6 +116,7 @@ fn star_model()->Result<Model,String>{
 /// Rule-driven initial variants. Small grids are intentionally bounded;
 /// the generic block/region model constructors also support larger grids.
 pub fn preset(name:&str,seed:u64)->Result<CustomEntry,String>{
+    if rules::graph::layout(name).is_some(){return graph::preset(name,seed);}
     if name.ends_with("-9")||name.ends_with("-6")||name.ends_with("-8"){return full::preset(name,seed);}
     let mut rng=Rng::new(seed);
     let mut m=match name{

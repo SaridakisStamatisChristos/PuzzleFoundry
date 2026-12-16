@@ -11,6 +11,16 @@ pub fn rule_lines(p:&CustomPuzzle,max_chars:usize)->Result<Vec<String>,String>{
     if max_chars<30{return Err("rule sheet width too narrow".into());}
     let mut lines=vec![format!("Fill each cell with a number from 1 to {}.",p.model.order),
         "Use every rule below. R = row, C = column.".into()];
+    if let Some(layout)=rules::graph::recognized(&p.name,&p.model){
+        lines.push("Edge selection: 1 = absent, 2 = present.".into());
+        if let (Some(a),Some(b))=(layout.start,layout.end){
+            lines.push(format!("Path endpoints: V{} and V{}; visit every vertex once.",a+1,b+1));
+        }else{lines.push("Select a single closed loop of eight edges.".into());}
+        lines.push(format!("Graph vertices: {} columns by {} rows.",layout.width,layout.height));
+        for (i,[a,b]) in layout.edges.iter().copied().enumerate(){
+            lines.push(format!("{}: V{} (R{}C{}) to V{} (R{}C{})",coordinate(i,p.width),a+1,a/layout.width+1,a%layout.width+1,b+1,b/layout.width+1,b%layout.width+1));
+        }
+    }
     for (j,rule) in p.model.rules.iter().enumerate(){
         let ids=|cells:&[usize]|cells.iter().map(|&i|coordinate(i,p.width)).collect::<Vec<_>>().join(" ");
         let text=match rule{

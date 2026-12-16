@@ -52,6 +52,9 @@ jobs:
       - run: cargo +1.85.0 run -p puzzlefoundry -- pdf-custom jigsaw-large.json jigsaw-large.pdf
       - run: cargo +1.85.0 run -p puzzlefoundry -- qualify number 2026 2 2 qualification-smoke
       - run: python3 scripts/test_aggregate_qualification.py
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant knight-path 7 knight-path.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom knight-path.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- render-custom knight-path.json knight-path.svg
       - name: Validate archive and PDF structure
         shell: bash
         run: python3 -c "import zipfile; z=zipfile.ZipFile('picture.zip'); assert z.testzip() is None and len(z.namelist()) == 10; import json; assert 'proof' in json.loads(z.read('00001.json')); assert open('book.pdf','rb').read().startswith(b'%PDF-1.4')"

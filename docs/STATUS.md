@@ -76,3 +76,6 @@
 
 ## Graph connectivity (CI pending)
 - Nonempty induced connectivity of cells carrying a specified value, arbitrary undirected graph up to 64 vertices. Exact BFS acceptance, possible-component and mandatory-articulation propagation, independent bounded layered-reachability CNF, canonical rule encoding, browser validation and explicit rule sheet. Exhaustive small graph and proof tests added.
+
+## Edge-selection graph presets (CI pending)
+- Single 8-edge loop on a 3x3 lattice, fixed-endpoint Hamiltonian knight path on a 4x3 board and king path on a 3x3 board. Edge variables, exact degree and induced line-graph connectivity, seeded path sampling, clue removal and independent checked SAT proof. Explicit edge-to-vertex mapping in published rule sheets; generic browser editor and PDF/SVG grid, not a conventional graphical edge editor yet. Three new initial puzzle types (13 total); no commercial-size graph corpus qualification yet.
