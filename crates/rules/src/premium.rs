@@ -45,7 +45,7 @@ fn tuples(k:usize,n:u8,accept:impl Fn(&[u8])->bool,distinct:bool)->Vec<Vec<u8>>{
 fn cardinality(r:&mut Vec<Rule>,cells:Vec<usize>,k:usize){
     // Binary values 1/2, where 2 denotes occupied/selected.
     if cells.len()<=16&&k<=4{
-        let ts=(0..1usize<<cells.len()).filter(|m|m.count_ones()as usize==k).map(|m|(0..cells.len()).map(|i|if m&(1<<i)!=0{2}else{1}).collect::<Vec<_>>();
+        let ts=(0..1usize<<cells.len()).filter(|m|m.count_ones()as usize==k).map(|m|(0..cells.len()).map(|i|if m&(1<<i)!=0{2}else{1}).collect::<Vec<_>>()).collect::<Vec<_>>();
         if !ts.is_empty()&&ts.len()<=4096{r.push(Rule::Table{cells,tuples:ts});return;}
     }
     r.push(Rule::Sum{target:(cells.len()+k)as u32,cells});
@@ -86,7 +86,7 @@ fn degree(r:&mut Vec<Rule>,edges:&[[usize;2]],vertices:usize,endpoints:Option<(u
         let cells:Vec<_>=(0..edges.len()).filter(|&i|edges[i].contains(&v)).collect();
         let ts=(0..1usize<<cells.len()).filter(|m|{
             let k=m.count_ones();match endpoints{None=>k==0||k==2,Some((a,b))=>k==if v==a||v==b{1}else{2}}
-        }).map(|m|(0..cells.len()).map(|i|if m&(1<<i)==0{1}else{2}).collect();
+        }).map(|m|(0..cells.len()).map(|i|if m&(1<<i)==0{1}else{2}).collect()).collect();
         r.push(Rule::Table{cells,tuples:ts});
     }
 }
@@ -106,7 +106,7 @@ impl Spec{
             Self::Arithmetic{n,cages}=>{
                 let n=*n;if !(4..=8).contains(&n){return Err("arithmetic size".into());}
                 for i in 0..n{for ids in [(0..n).map(|j|i*n+j).collect(),(0..n).map(|j|j*n+i).collect()]{r.push(Rule::AllDifferent(ids));}}
-                let mut covered=vec![];
+                let mut covered:Vec<usize>=vec![];
                 for c in cages{
                     if !(1..=4).contains(&c.cells.len())||c.cells.iter().any(|&i|i>=n*n)||c.cells.windows(2).any(|p|p[0]>=p[1])||!connected(&c.cells,n){return Err("invalid arithmetic cage".into());}
                     covered.extend(&c.cells);
@@ -178,7 +178,7 @@ impl Spec{
             for i in 0..v.len(){if v[i]==2&&!seen.contains(&i){
                 let mut q=vec![i];let mut k=0;seen.push(i);
                 while k<q.len(){let a=q[k];for j in 0..v.len(){if v[j]==2&&adj(a,j,*n)&&!seen.contains(&j){q.push(j);seen.push(j);}}k+=1;}
-                if !q.iter().all(|&j|j/n==i/n)&&!q.iter().all(|&j|j%n==i%n){return false;}fleet.push(q.len());
+                if !q.iter().all(|&j|j/ *n==i/ *n)&&!q.iter().all(|&j|j% *n==i% *n){return false;}fleet.push(q.len());
             }}
             fleet.sort_unstable();return fleet==[1,1,1,1,2,2,2,3,3,4];
         }
