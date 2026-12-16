@@ -3,6 +3,7 @@ use serde::{Deserialize, Serialize};
 pub mod graph;
 pub mod formats;
 pub mod fleet;
+pub mod premium;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Rule {
     AllDifferent(Vec<usize>),
