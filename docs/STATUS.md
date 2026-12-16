@@ -123,3 +123,6 @@
 
 ## Larger clue-only formats (CI pending)
 - Added connected staircase Kakuro-7 (16 white cells, 12 runs) and 8x8 one-star-per-row/column/region Star Battle, no white-cell/board answer givens. Seeded bounded sampling with independently prototyped clue-only fixtures; 8x8 initial generator favors singleton regions and is not advanced two-star format. Shared exact-model SVG/PDF and offline browser layouts generalized; daily feed and commerce preset registries extended. Catalogue workflow now covers 27 configurations and 81 puzzles. Existing 25-configuration evidence retained.
+
+## Native fleet and bridge publishing (CI pending)
+- Shared exact rule constructors/recognizers for ships-4 and bridges-8; generator semantics preserved. Single-page native vector diagrams display fleet row/column counts, known ship/water cells and auxiliary border clues; bridge islands, degree labels, known multiplicities and active-only clues. Unknown witness values remain hidden. Native browser still uses generic rule editor for these two presets. Added SVG/PDF smoke gates and instruction wrapping; visual vendor approval not claimed.
