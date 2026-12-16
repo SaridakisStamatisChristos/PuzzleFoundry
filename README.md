@@ -95,3 +95,7 @@ See [physical puzzle campaign](docs/PHYSICAL.md).
 ## Premium Sudoku
 
 See [Premium Sudoku](docs/SUDOKU.md).
+
+## Premium Nonograms
+
+See [Premium Nonograms](docs/NONOGRAM.md).

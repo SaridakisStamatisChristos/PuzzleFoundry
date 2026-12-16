@@ -139,6 +139,7 @@ function render(){
         if(c===p.width-1)b.classList.add("block-right");if(r===p.height-1)b.classList.add("block-bottom");
       }
       if(p.kind==="number"){if(c%3===0)b.classList.add("block-left");if(r%3===0)b.classList.add("block-top");}
+      if(p.kind==="picture"){if(c%5===0)b.classList.add("block-left");if(r%5===0)b.classList.add("block-top");}
       if(p.givens[i])b.classList.add("given");
       b.addEventListener("click",()=>{choose(i);if(p.kind==="picture"||layout?.type==="star")edit(i,(values[i]+1)%3);});
       b.addEventListener("focus",()=>choose(i));
