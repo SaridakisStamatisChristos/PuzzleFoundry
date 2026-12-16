@@ -186,3 +186,24 @@ mod tests{
         }
     }
 }
+
+pub fn verify_entry(e:&CustomEntry)->Result<(),String>{
+    e.puzzle.verify(&e.proof)?;
+    if e.puzzle.key()?!=e.canonical{return Err("custom key mismatch".into());}
+    let fresh=trace(&e.puzzle)?.ok_or("not solved by constraint deductions")?;
+    if fresh.is_empty(){return Err("empty deduction trace".into());}
+    if fresh.len()!=e.trace.len()||fresh.iter().zip(&e.trace).any(|(a,b)|a.rule!=b.rule||a.cell!=b.cell||a.removed!=b.removed){return Err("custom trace mismatch".into());}
+    let exact=solver::count(&e.puzzle.model,&e.puzzle.givens,2)?;
+    if exact.count!=1||exact.first.as_ref()!=Some(&e.proof.solution){return Err("custom independent count mismatch".into());}
+    Ok(())
+}
+pub fn batch(name:&str,seed:u64,n:usize)->Result<Vec<CustomEntry>,String>{
+    if n==0||n>1000{return Err("variant batch must have 1..1000 puzzles".into());}
+    let mut entries=vec![];let mut keys=std::collections::HashSet::new();
+    for offset in 0..(n as u64*32){
+        if let Ok(e)=preset(name,seed.wrapping_add(offset)){
+            if keys.insert(e.canonical.clone()){verify_entry(&e)?;entries.push(e);if entries.len()==n{return Ok(entries);}}
+        }
+    }
+    Err(format!("only {} distinct variant puzzles accepted",entries.len()))
+}

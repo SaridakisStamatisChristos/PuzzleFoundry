@@ -25,6 +25,10 @@ fn pack_files(dir:&str)->Result<Vec<std::path::PathBuf>,String>{
     }
     paths.sort();if paths.is_empty()||paths.len()>1000{return Err("pack must have 1..1000 JSON files".into());}Ok(paths)
 }
+fn load_custom(path:&Path)->Result<generate::custom::CustomEntry,String>{
+    let e=serde_json::from_slice(&fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+    generate::custom::verify_entry(&e)?;Ok(e)
+}
 fn run(a:&[String])->Result<(),String>{
     let a:Vec<_>=a.iter().map(String::as_str).collect();
     match a.as_slice(){
@@ -92,6 +96,45 @@ fn run(a:&[String])->Result<(),String>{
             let e:generate::Entry=serde_json::from_str(&fs::read_to_string(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
             println!("{}",feed::deliver(Path::new(root),customer,date,&e)?.display());
         }
+        ["generate-variant-batch",name,seed,count,dir]=>{
+            let entries=generate::custom::batch(name,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?)?;
+            let dir=Path::new(dir);fs::create_dir(dir).map_err(|e|e.to_string())?;
+            for(i,e)in entries.iter().enumerate(){write_new(&dir.join(format!("{:05}.json",i+1)),&json(e)?)?;}
+        }
+        ["render-custom",path,out]=>{
+            let e=load_custom(Path::new(path))?;
+            write_new(Path::new(out),&render::custom::svg(&e.puzzle,&e.proof,false)?)?;
+        }
+        ["pdf-custom",path,out]=>{
+            let e=load_custom(Path::new(path))?;let trim=render::pdf::Trim::SIX_NINE;
+            let pages=render::pdf::custom_pages(&e.puzzle,&e.proof,false,trim,1)?;
+            write_bytes(Path::new(out),&render::pdf::document(trim,&pages)?)?;
+        }
+        ["pack-custom",dir,out]=>{
+            let mut entries=Vec::new();let mut seen=std::collections::HashSet::new();
+            let trim=render::pdf::Trim::SIX_NINE;
+            for(i,p)in pack_files(dir)?.iter().enumerate(){
+                let e=load_custom(p)?;
+                if !seen.insert(e.canonical.clone()){return Err("duplicate custom puzzle".into());}
+                let name=format!("{:05}",i+1);
+                entries.push((format!("{name}.json"),json(&e)?.into_bytes()));
+                for (suffix,sol) in [("",false),("-solution",true)]{
+                    entries.push((format!("{name}{suffix}.svg"),render::custom::svg(&e.puzzle,&e.proof,sol)?.into_bytes()));
+                    entries.push((format!("{name}{suffix}.pdf"),render::pdf::document(trim,&render::pdf::custom_pages(&e.puzzle,&e.proof,sol,trim,i+1)?)?));
+                }
+            }
+            write_bytes(Path::new(out),&render::archive::zip(&entries)?)?;
+        }
+        ["book-custom",dir,title,trim,out]=>{
+            let trim=match *trim{"6x9"=>render::pdf::Trim::SIX_NINE,"letter"=>render::pdf::Trim::LETTER,_=>return Err("unknown trim".into())};
+            let mut entries=vec![];let mut seen=std::collections::HashSet::new();
+            for p in pack_files(dir)?{let e=load_custom(&p)?;if !seen.insert(e.canonical.clone()){return Err("duplicate custom puzzle".into());}entries.push(e);}
+            let mut pages=vec![render::pdf::title_page(trim,title,"Use the numbered grid and its accompanying rule pages.")?];
+            for(i,e)in entries.iter().enumerate(){pages.extend(render::pdf::custom_pages(&e.puzzle,&e.proof,false,trim,i+1)?);}
+            pages.push(render::pdf::title_page(trim,"Solutions","Check the grids against these answers.")?);
+            for(i,e)in entries.iter().enumerate(){pages.extend(render::pdf::custom_pages(&e.puzzle,&e.proof,true,trim,i+1)?);}
+            write_bytes(Path::new(out),&render::pdf::document(trim,&pages)?)?;
+        }
         ["generate-variant",name,seed,out]=>{
             let e=generate::custom::preset(name,number(seed)?)?;
             write_new(Path::new(out),&json(&e)?)?;
@@ -103,18 +146,14 @@ fn run(a:&[String])->Result<(),String>{
             write_new(Path::new(out),&json(&e)?)?;
         }
         ["verify-custom",path]=>{
-            let e:generate::custom::CustomEntry=serde_json::from_str(&fs::read_to_string(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
-            e.puzzle.verify(&e.proof)?;
-            if e.puzzle.key()?!=e.canonical{return Err("custom key mismatch".into());}
-            let fresh=generate::custom::trace(&e.puzzle)?.ok_or("not solved by constraint deductions")?;
-            if serde_json::to_value(fresh).map_err(|e|e.to_string())?!=serde_json::to_value(&e.trace).map_err(|e|e.to_string())?{return Err("custom trace mismatch".into());}
+            load_custom(Path::new(path))?;
             println!("valid custom puzzle, uniqueness proof and deduction trace");
         }
         ["solve-rules",path]=>{
             let m=rules::parse(&fs::read_to_string(path).map_err(|e|e.to_string())?)?;
             println!("{}",json(&solver::count(&m,&vec![0;m.cells],2)?)?);
         }
-        _=>return Err("usage: puzzlefoundry generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | verify-custom FILE | solve-rules FILE".into()),
+        _=>return Err("usage: puzzlefoundry generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
     }Ok(())
 }
 fn main(){if let Err(e)=run(&std::env::args().skip(1).collect::<Vec<_>>()){eprintln!("{e}");std::process::exit(2);}}

@@ -28,3 +28,5 @@ pub fn svg(p:&Puzzle,solution:bool)->Result<String,String>{
 
 pub mod pdf;
 pub mod archive;
+
+pub mod custom;

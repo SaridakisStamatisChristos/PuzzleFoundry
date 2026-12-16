@@ -93,3 +93,39 @@ mod tests{
         assert!(text.contains("/MediaBox [0 0 612 792]"));
     }
 }
+
+pub fn custom_pages(p:&genres::custom::CustomPuzzle,proof:&solver::sat::UniqueProof,solution:bool,trim:Trim,index:usize)->Result<Vec<String>,String>{
+    p.verify(proof)?;
+    if !trim.valid(){return Err("invalid trim".into());}
+    let (w,h)=(trim.width as f64,trim.height as f64);
+    let step=((w-100.0)/p.width as f64).min((h-120.0)/p.height as f64).min(42.0);
+    if step<8.0{return Err("trim too small for custom grid".into());}
+    let x0=(w-p.width as f64*step)/2.0;let y0=h-75.0;
+    let mut s=String::from("0 G 0 g 0.6 w\n");
+    label(&mut s,30.0,h-30.0,12.0,&format!("{} {} - {}",if solution{"Solution"}else{"Puzzle"},index,p.name));
+    for c in 0..p.width{label(&mut s,x0+c as f64*step+step*0.25,y0+10.0,8.0,&format!("C{}",c+1));}
+    for r in 0..p.height{
+        label(&mut s,x0-24.0,y0-(r as f64+0.65)*step,8.0,&format!("R{}",r+1));
+        for c in 0..p.width{
+            let i=r*p.width+c;let x=x0+c as f64*step;let y=y0-(r+1)as f64*step;
+            let _=writeln!(s,"{x:.2} {y:.2} {step:.2} {step:.2} re S");
+            let v=if solution{proof.solution[i]}else{p.givens[i]};
+            if v!=0{label(&mut s,x+step*0.25,y+step*0.25,step*0.46,&v.to_string());}
+        }
+    }
+    let mut pages=vec![s];
+    if !solution{
+        // Conservative character width and fixed line spacing; every rule is
+        // printed on one or more following pages, never silently truncated.
+        let max_chars=((w-60.0)/6.0)as usize;
+        let lines=crate::custom::rule_lines(p,max_chars)?;
+        let per_page=((h-95.0)/14.0)as usize;
+        for (page,chunk) in lines.chunks(per_page).enumerate(){
+            let mut s=String::new();
+            label(&mut s,30.0,h-30.0,12.0,&format!("Puzzle {index} - rules {}",page+1));
+            for(i,line)in chunk.iter().enumerate(){label(&mut s,30.0,h-55.0-14.0*i as f64,9.0,line);}
+            pages.push(s);
+        }
+    }
+    Ok(pages)
+}

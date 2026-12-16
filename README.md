@@ -54,3 +54,12 @@ Presets: `diagonal`, `thermometer`, `killer`, `jigsaw` (4x4). The JSON path incl
 ZIP packs and local feed records now embed checked uniqueness proofs; book interiors also require proof success before output. Verify a published JSON with `cargo run -p puzzlefoundry -- check-published FILE`. Raw generation remains a draft stage.
 
 Allowed-tuple DSL syntax: `table 0 1 2 : 1,1,2 1,2,3 2,1,3`. Additional initial presets: `arrow`, `cage-arithmetic`, `cross-sum`, `star-placement`. These clue-assisted models are not yet full conventional puzzle layouts.
+
+Custom variants can be published as coordinate grids with complete rule sheets:
+```sh
+cargo run -p puzzlefoundry -- generate-variant-batch arrow 42 10 arrow-pack
+cargo run -p puzzlefoundry -- render-custom arrow-pack/00001.json arrow.svg
+cargo run -p puzzlefoundry -- pack-custom arrow-pack arrow.zip
+cargo run -p puzzlefoundry -- book-custom arrow-pack "Arrow puzzles" 6x9 arrow.pdf
+```
+The generic renderer is intentionally not a claim of genre-specific print design. It checks the proof and CLI also replays the deduction trace and independent count.

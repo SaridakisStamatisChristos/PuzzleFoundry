@@ -36,6 +36,10 @@ jobs:
       - run: cargo +1.85.0 run -p puzzlefoundry -- check-published deliveries/customer-a--2026-12-16/puzzle.json
       - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant star-placement 7 star.json
       - run: cargo +1.85.0 run -p puzzlefoundry -- verify-custom star.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- generate-variant-batch arrow 42 2 variant-pack
+      - run: cargo +1.85.0 run -p puzzlefoundry -- render-custom variant-pack/00001.json variant.svg
+      - run: cargo +1.85.0 run -p puzzlefoundry -- book-custom variant-pack "Arrow puzzles" 6x9 variants.pdf
+      - run: cargo +1.85.0 run -p puzzlefoundry -- pack-custom variant-pack variants.zip
       - name: Validate archive and PDF structure
         shell: bash
         run: python3 -c "import zipfile; z=zipfile.ZipFile('picture.zip'); assert z.testzip() is None and len(z.namelist()) == 10; import json; assert 'proof' in json.loads(z.read('00001.json')); assert open('book.pdf','rb').read().startswith(b'%PDF-1.4')"
