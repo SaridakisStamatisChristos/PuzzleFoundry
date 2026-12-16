@@ -4,6 +4,7 @@ use super::Rng;
 mod full;
 mod graph;
 mod fleet;
+mod conventional;
 use genres::custom::{CustomPuzzle,block_model,jigsaw_model};
 use rules::{Model,Rule};
 use serde::{Serialize,Deserialize};
@@ -117,6 +118,8 @@ fn star_model()->Result<Model,String>{
 /// Rule-driven initial variants. Small grids are intentionally bounded;
 /// the generic block/region model constructors also support larger grids.
 pub fn preset(name:&str,seed:u64)->Result<CustomEntry,String>{
+    if name=="kakuro-4"{return conventional::kakuro(seed);}
+    if name=="star-battle-5"{return conventional::star(seed);}
     if name=="ships-4"{return fleet::ships(seed);}
     if name=="bridges-8"{return fleet::bridges(seed);}
     if rules::graph::layout(name).is_some(){return graph::preset(name,seed);}

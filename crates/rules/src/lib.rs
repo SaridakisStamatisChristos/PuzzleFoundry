@@ -1,6 +1,7 @@
 //! Finite-domain rules. Cells are zero-based; values are 1..=order.
 use serde::{Deserialize, Serialize};
 pub mod graph;
+pub mod formats;
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Rule {
     AllDifferent(Vec<usize>),

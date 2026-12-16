@@ -79,3 +79,5 @@ Graph connectivity DSL: `connected 2 0 1 2 : 0-1 1-2` requires the nonempty set 
 Graph presets: `loop-3`, `knight-path`, `king-path` use the edge-selection format (1 absent, 2 present) with explicit edge-to-vertex rule sheets. They require a single connected loop or Hamiltonian path, not disconnected subtours.
 
 Initial fleet and bridge presets: `ships-4` (one domino and two singleton ships on 4x4 board), `bridges-8` (eight islands, bridge counts, crossing exclusion and connectivity). Both use explicit rule-sheet encodings and may retain givens; native graphical editions remain future work.
+
+Conventional clue-only presets: `kakuro-4` (black clue cells and distinct-digit runs) and `star-battle-5` (connected regions, one star per row/column/region, no touching). Neither inserts answer givens in playable cells. Bounded sampling can fall back to a known valid fixture; batch uniqueness remains mandatory.

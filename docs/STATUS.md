@@ -90,3 +90,7 @@
 - SVG and PDF include a native vertex-and-link diagram for exactly recognized loop and path rules. Solid selected edges, dashed excluded edges and omitted unknown edges; solution diagrams draw selected edges only. Original edge-variable grid/rule sheets remain complete. Rendering test ensures puzzle diagrams do not reveal hidden witness edges. Ships/bridges still use rule-sheet editions; graph-native interactive player not yet implemented.
 
 - Run 49806464907 found a second E0689 in fleet diagonal-contact construction; ranges now explicitly usize. No gate removed.
+
+## Conventional clue-only formats (CI pending)
+- Previous checkpoint 7285dfc passed Linux, Windows and macOS (runs 49806767833, 49806756545).
+- Added conventional blocked 4x4 Kakuro (six runs, exact distinct-sum tuples, no white-cell givens), and 5x5 one-star-per-row/column/connected-region Star Battle (no givens, king-neighbor exclusion). Bounded randomized generation with known feasible fallback; exact enumeration, trace replay and independent guided RUP verification mandatory. Not a large-format catalogue or uniform sampler. Small layout recognition verifies exact models, not only names.
