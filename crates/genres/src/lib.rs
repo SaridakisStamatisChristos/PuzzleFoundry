@@ -6,6 +6,19 @@ pub enum Puzzle{NumberPlacement{givens:Vec<u8>},PictureGrid{clues:Picture}}
 #[derive(Clone,Debug,Serialize,Deserialize)]
 pub struct Certificate{pub primary:String,pub independent:String,pub count:u32,pub solution:Vec<u8>,pub primary_nodes:u64,pub independent_nodes:u64}
 impl Puzzle{
+    fn blocked(&self,solution:&[u8])->Result<solver::sat::Cnf,String>{
+        match self{
+            Self::NumberPlacement{givens}=>solver::sat::finite_block(&rules::sudoku_model(),givens,solution),
+            Self::PictureGrid{clues}=>solver::sat::picture_block(clues,solution),
+        }
+    }
+    pub fn prove(&self)->Result<solver::sat::UniqueProof,String>{
+        let cert=self.certify()?;
+        solver::sat::prove_blocked(&self.blocked(&cert.solution)?,cert.solution)
+    }
+    pub fn verify_proof(&self,proof:&solver::sat::UniqueProof)->Result<(),String>{
+        solver::sat::verify_unique(&self.blocked(&proof.solution)?,proof)
+    }
     pub fn counts(&self)->Result<(Search,Search),String>{
         match self{
             Self::NumberPlacement{givens}=>Ok((solver::count(&rules::sudoku_model(),givens,2)?,solver::cover::count(givens,2)?)),

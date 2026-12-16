@@ -2,6 +2,9 @@ name: Foundry CI
 on:
   push:
   pull_request:
+concurrency:
+  group: foundry-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -21,6 +24,10 @@ jobs:
       - run: cargo +1.85.0 run -p puzzlefoundry -- book sample-number "Number puzzles" 6x9 book.pdf
       - run: cargo +1.85.0 run -p puzzlefoundry -- pack sample-picture picture.zip
       - run: cargo +1.85.0 run -p puzzlefoundry -- feed deliveries customer-a 2026-12-16 sample-number/00001.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- prove sample-number/00001.json number-proof.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- check-proof sample-number/00001.json number-proof.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- prove sample-picture/00001.json picture-proof.json
+      - run: cargo +1.85.0 run -p puzzlefoundry -- check-proof sample-picture/00001.json picture-proof.json
       - name: Validate archive and PDF structure
         shell: bash
         run: python3 -c "import zipfile; z=zipfile.ZipFile('picture.zip'); assert z.testzip() is None and len(z.namelist()) == 10; assert open('book.pdf','rb').read().startswith(b'%PDF-1.4')"

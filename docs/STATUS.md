@@ -18,3 +18,7 @@
 - Vector PDF 1.4 output, 6x9 and letter interiors with instructions/answers, deterministic stored ZIP packs.
 - Persistent shared-root delivery registry, local file drops and duplicate rejection across customers; no remote transport or calendar scheduler.
 - PDF fonts are standard Helvetica, not embedded. No KDP acceptance claim.
+
+## Proof campaign (CI pending)
+- CNF compiler for existing finite-domain rules and picture grids; bounded proof-producing DPLL and independent RUP checker; opt-in proof export/replay for both built-in genres.
+- Still missing: incremental first-UIP CDCL, external DRAT/LRAT compatibility, automatic proof requirement for production exports, connectivity rules, compiler fuzzing and qualification.

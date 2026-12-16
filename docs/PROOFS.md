@@ -1,0 +1,9 @@
+# Independently checkable uniqueness proof
+
+Given a validated witness, compile the rules and givens to CNF and add a single clause excluding the witness on primary variables only. The compiler uses one-hot finite-domain values, pairwise all-different constraints, forbidden ordered pairs, and a forced deterministic prefix-sum path for sum cages. For picture grids, at least one valid row/column selector must match every cell. Support clauses improve propagation without changing the model set.
+
+The proof-producing search uses DPLL, learning the negation of its decision prefix after a unit conflict; after both children are refuted, their learned clauses imply a unit conflict under the parent prefix. Each learned clause is RUP (reverse unit propagation). The checker assumes its negation and independently applies unit resolution against the original CNF plus previously accepted clauses. An accepted empty clause establishes UNSAT. The witness is separately checked against the original puzzle and givens; the blocked formula excludes only that witness, not arbitrary auxiliary assignments.
+
+`prove FILE NEW_PROOF` and `check-proof FILE PROOF` reconstruct the formula from the puzzle, not from untrusted proof-supplied CNF. A valid proof therefore establishes uniqueness relative to the correctness of the compiler and checker. The JSON proof format is versioned; this is not DRAT/LRAT interoperability or mechanical verification of the Rust implementation.
+
+Search, proof length, formula size and propagation work are bounded; exhaustion is an error, never a uniqueness verdict. DPLL learns conflict-prefix clauses, but does not yet implement first-UIP CDCL, watched literals, restarts or incremental reuse between clue removals. Proof production is currently opt-in; the original dual-count certification gate remains in place.

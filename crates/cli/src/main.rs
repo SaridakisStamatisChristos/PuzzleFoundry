@@ -40,6 +40,12 @@ fn run(a:&[String])->Result<(),String>{
             println!("generated {} independently unique logic-solvable puzzles",entries.len());
         }
         ["verify",path]=>println!("{}",json(&load(path)?.certify()?)?),
+        ["prove",path,out]=>write_new(Path::new(out),&json(&load(path)?.prove()?)?)?,
+        ["check-proof",path,proof]=>{
+            let p:solver::sat::UniqueProof=serde_json::from_str(&fs::read_to_string(proof).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+            load(path)?.verify_proof(&p)?;
+            println!("valid uniqueness proof");
+        }
         ["grade",path]=>println!("{}",json(&grade::grade(&load(path)?)?)?),
         ["render",path,out]=>write_new(Path::new(out),&render::svg(&load(path)?,false)?)?,
         ["pdf",path,out]=>write_bytes(Path::new(out),&render::pdf::puzzle_pdf(&load(path)?,false)?)?,
@@ -76,7 +82,7 @@ fn run(a:&[String])->Result<(),String>{
             let m=rules::parse(&fs::read_to_string(path).map_err(|e|e.to_string())?)?;
             println!("{}",json(&solver::count(&m,&vec![0;m.cells],2)?)?);
         }
-        _=>return Err("usage: puzzlefoundry generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | feed ROOT CUSTOMER YYYY-MM-DD FILE | solve-rules FILE".into()),
+        _=>return Err("usage: puzzlefoundry generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | check-proof FILE PROOF | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | feed ROOT CUSTOMER YYYY-MM-DD FILE | solve-rules FILE".into()),
     }Ok(())
 }
 fn main(){if let Err(e)=run(&std::env::args().skip(1).collect::<Vec<_>>()){eprintln!("{e}");std::process::exit(2);}}

@@ -32,3 +32,10 @@ cargo run -p puzzlefoundry -- feed deliveries customer-a 2026-12-16 number-pack/
 ```
 
 Vector PDF uses standard Helvetica, with no external renderer; font embedding, print-vendor validation and cover templates are not yet provided. Feed delivery is local, with a persistent manifest registry under a shared root; scheduling and remote transport are not included. A stale lock or staging directory after a crash requires operator inspection. The number sampler uses randomized MRV search rather than a single base-grid orbit; it is not uniform.
+
+## Checkable uniqueness proofs
+```sh
+cargo run -p puzzlefoundry -- prove number-pack/00001.json uniqueness.json
+cargo run -p puzzlefoundry -- check-proof number-pack/00001.json uniqueness.json
+```
+See [proof semantics and limits](docs/PROOFS.md).

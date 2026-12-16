@@ -3,6 +3,7 @@ use rules::{Model,Rule};
 use serde::{Serialize,Deserialize};
 pub mod picture;
 pub mod cover;
+pub mod sat;
 #[derive(Clone,Debug,Serialize,Deserialize)]
 pub struct Search {pub count:u32,pub first:Option<Vec<u8>>,pub nodes:u64}
 impl Search {pub fn empty()->Self{Self{count:0,first:None,nodes:0}}}
