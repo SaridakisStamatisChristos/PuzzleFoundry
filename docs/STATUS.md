@@ -37,3 +37,6 @@
 
 ## Qualification repair
 - Previous run 49785827159 compiled but failed custom preset tests with an unsatisfiable jigsaw region map. Independent Python enumeration of all 576 order-4 Latin squares found 0 solutions for the old map and 144 for the replacement connected map. Regression tests retain both exact counts; the replacement requires CI qualification.
+
+## Incremental SAT campaign (CI pending)
+- Added append-only first-UIP CDCL reference backend, nonchronological backtracking, retained RUP learning, independent proof validation, exhaustive 3-variable full-clause differential tests and incremental brute-force comparisons. Existing production proof path remains DPLL pending qualification. Watched literals, retractable assumptions, restarts and performance work remain.

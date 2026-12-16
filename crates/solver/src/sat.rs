@@ -1,6 +1,7 @@
 //! Bounded CNF compilation and proof-producing DPLL with learned RUP clauses.
 //! A proof is a sequence of reverse-unit-propagation additions ending in the empty clause.
 //! The checker reconstructs the original formula and does not invoke search.
+pub mod cdcl;
 use rules::{Model,Rule};
 use serde::{Serialize,Deserialize};
 use std::collections::BTreeMap;
@@ -23,9 +24,10 @@ impl Cnf{
         if self.vars>=MAX_VARS{return Err("CNF variable budget exceeded".into());}
         self.vars+=1;Ok(self.vars as i32)
     }
-    pub fn add(&mut self,c:Clause)->Result<(),String>{
+    pub fn add(&mut self,mut c:Clause)->Result<(),String>{
         if self.clauses.len()>=MAX_CLAUSES{return Err("CNF clause budget exceeded".into());}
         if c.iter().any(|&v|v==0||v.unsigned_abs()as usize>self.vars){return Err("invalid literal".into());}
+        c.sort_unstable();c.dedup();
         self.clauses.push(c);Ok(())
     }
 }
