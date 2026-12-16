@@ -28,6 +28,35 @@ fn read_record(path:&Path)->Result<serde_json::Value,String>{
 }
 fn record_key(raw:&serde_json::Value,verify:bool)->Result<(String,String),String>{
     let stored=raw.get("canonical").and_then(|v|v.as_str()).ok_or("missing canonical key")?.to_owned();
+    match raw.get("schema").and_then(|v|v.as_str()){
+        Some("puzzlefoundry-nonogram-premium-v1")=>{
+            let p:generate::nonogram::Premium=serde_json::from_value(raw.clone()).map_err(err)?;
+            generate::nonogram::verify(&p)?;
+            let current=generate::nonogram::canonical(p.puzzle.clues.rows.len(),p.puzzle.clues.cols.len(),&p.proof.solution);
+            if current!=stored{return Err("nonogram canonical mismatch".into());}
+            return Ok((stored,current.replacen("nonogram-v1:","picture:",1)));
+        },
+        Some("puzzlefoundry-killer-v1")=>{
+            let p:generate::killer::Premium=serde_json::from_value(raw.clone()).map_err(err)?;
+            if verify{generate::killer::verify(&p)?;}
+            let current=generate::killer::canonical(&p.cages);
+            if current!=stored{return Err("killer canonical mismatch".into());}
+            return Ok((stored,current));
+        },
+        Some("puzzlefoundry-physical-v1")=>{
+            let p:generate::premium::Entry=serde_json::from_value(raw.clone()).map_err(err)?;
+            generate::premium::verify(&p)?;
+            return Ok((stored,p.canonical));
+        },
+        _=>{}
+    }
+    if raw.get("quality").and_then(|q|q.get("schema")).and_then(|v|v.as_str())==Some("puzzlefoundry-sudoku-quality-v1"){
+        let p:generate::sudoku::Premium=serde_json::from_value(raw.clone()).map_err(err)?;
+        if verify{generate::sudoku::verify(&p)?;}
+        let current=p.entry.puzzle.canonical()?;
+        if current!=stored{return Err("premium Sudoku canonical mismatch".into());}
+        return Ok((stored,current));
+    }
     if raw.get("puzzle").and_then(|p|p.get("genre")).is_some(){
         let p:genres::Puzzle=serde_json::from_value(raw["puzzle"].clone()).map_err(err)?;
         let current=p.canonical()?;
@@ -92,7 +121,7 @@ pub fn reserve_purchase(root:&Path,id:&str,source:&Path)->Result<PathBuf,String>
         let m:Reservation=serde_json::from_value(read_record(&final_path.join("reservation.json"))?).map_err(err)?;
         for (i,key) in m.keys.iter().enumerate(){
             let raw=read_record(&final_path.join("records").join(format!("{:05}.json",i+1)))?;
-            if &record_key(&raw,true)?.1!=key{return Err("reservation replay mismatch".into());}
+            if &record_key(&raw,true)?.0!=key{return Err("reservation replay mismatch".into());}
         }
         return Ok(final_path);
     }
@@ -105,9 +134,9 @@ pub fn reserve_purchase(root:&Path,id:&str,source:&Path)->Result<PathBuf,String>
     if files.is_empty()||files.len()>100{return Err("purchase requires 1..100 records".into());}
     let mut keys=vec![];let mut records=vec![];let mut seen=std::collections::HashSet::new();
     for file in files{
-        let raw=read_record(&file)?;let(_,key)=record_key(&raw,true)?;
+        let raw=read_record(&file)?;let(stored,key)=record_key(&raw,true)?;
         if known.contains(&key)||!seen.insert(key.clone()){return Err("puzzle already delivered to a customer".into());}
-        keys.push(key);records.push(raw);
+        keys.push(stored);records.push(raw);
     }
     let stage=root.join(".staging");fs::create_dir(&stage).map_err(err)?;
     let result=(||{
@@ -197,4 +226,49 @@ mod tests{
         fs::remove_dir_all(root).unwrap();
     }
     #[test]fn dates(){assert!(date_ok("2028-02-29"));assert!(!date_ok("2027-02-29"));assert!(!date_ok("2028-13-01"));assert!(!safe("../x"));}
+}
+
+pub fn deliver_premium(root:&Path,customer:&str,date:&str,source:&Path)->Result<PathBuf,String>{
+    if !safe(customer)||!date_ok(date){return Err("invalid customer/date".into());}
+    let raw=read_record(source)?;
+    let(stored,key)=record_key(&raw,true)?;
+    let trim=render::pdf::Trim::LETTER;
+    let mut files=vec![];
+    for (suffix,sol) in [("",false),("-solution",true)]{
+        let (svg,page)=match raw.get("schema").and_then(|v|v.as_str()){
+            Some("puzzlefoundry-nonogram-premium-v1")=>{
+                let p:generate::nonogram::Premium=serde_json::from_value(raw.clone()).map_err(err)?;
+                (render::nonogram::svg(&p.puzzle.clues,&p.proof,sol)?,render::nonogram::page(&p.puzzle.clues,&p.proof,sol,trim,1,p.quality.tier.name(),&p.art.theme)?)
+            },
+            Some("puzzlefoundry-killer-v1")=>{
+                let p:generate::killer::Premium=serde_json::from_value(raw.clone()).map_err(err)?;
+                (render::killer::svg(&p.puzzle,&p.proof,sol)?,render::killer::page(&p.puzzle,&p.proof,sol,trim,1,p.quality.tier.name())?)
+            },
+            Some("puzzlefoundry-physical-v1")=>{
+                let p:generate::premium::Entry=serde_json::from_value(raw.clone()).map_err(err)?;
+                (render::premium::svg(&p.spec,&p.puzzle.givens,&p.proof.solution,sol)?,render::premium::page(&p.spec,&p.puzzle.givens,&p.proof.solution,sol,trim,1)?)
+            },
+            _=>{
+                let p:generate::sudoku::Premium=serde_json::from_value(raw.clone()).map_err(err)?;
+                generate::sudoku::verify(&p)?;
+                (render::svg(&p.entry.puzzle,sol)?,render::pdf::sudoku_edition_page(&p.entry.puzzle,sol,trim,1,p.quality.tier.name())?)
+            }
+        };
+        files.push((format!("puzzle{suffix}.svg"),svg.into_bytes()));
+        files.push((format!("puzzle{suffix}.pdf"),render::pdf::document(trim,&[page])?));
+    }
+    fs::create_dir_all(root).map_err(err)?;
+    let lock=root.join(".lock");fs::create_dir(&lock).map_err(|e|format!("feed locked: {e}"))?;let _lock=Lock(lock);
+    let final_path=root.join(format!("{customer}--{date}"));
+    if final_path.exists(){return Err("delivery already exists".into());}
+    check_ledger(root,&key)?;
+    let stage=root.join(".staging");fs::create_dir(&stage).map_err(err)?;
+    let result=(||{
+        put(&stage.join("puzzle.json"),&serde_json::to_vec_pretty(&raw).map_err(err)?)?;
+        for (name,bytes) in files{put(&stage.join(name),&bytes)?;}
+        put(&stage.join("manifest.json"),&serde_json::to_vec_pretty(&Manifest{customer:customer.into(),date:date.into(),keys:vec![stored]}).map_err(err)?)?;
+        fs::rename(&stage,&final_path).map_err(err)?;Ok(final_path.clone())
+    })();
+    if result.is_err(){let _=fs::remove_dir_all(&stage);}
+    result
 }

@@ -1,0 +1,47 @@
+import assert from "node:assert/strict";
+import fs from "node:fs/promises";
+import path from "node:path";
+import {spawn} from "node:child_process";
+import {chromium} from "playwright";
+const exe=path.resolve(process.argv[2]),workspace=path.resolve(process.argv[3]),evidence=path.resolve(process.argv[4]);
+await fs.mkdir(evidence,{recursive:true});
+const child=spawn("python3",["workstation/server.py",exe,workspace,"--port","0","--no-browser"],{stdio:["ignore","pipe","inherit"]});
+const origin=await new Promise((resolve,reject)=>{
+  let out="";const timer=setTimeout(()=>reject(Error("server startup timeout")),15000);
+  child.stdout.on("data",b=>{out+=b;const m=out.match(/http:\/\/127\.0\.0\.1:\d+/);if(m){clearTimeout(timer);resolve(m[0]);}});
+  child.on("error",reject);child.on("exit",code=>{clearTimeout(timer);reject(Error("server exited "+code));});
+});
+const browser=await chromium.launch();
+try{
+ const ctx=await browser.newContext({acceptDownloads:true,viewport:{width:1280,height:900}});
+ const external=[],errors=[];
+ await ctx.route("**/*",route=>{const u=route.request().url();if(u.startsWith(origin+"/")||u.startsWith("blob:")||u.startsWith("data:"))return route.continue();external.push(u);return route.abort();});
+ const page=await ctx.newPage();page.on("pageerror",e=>errors.push(e.message));
+ await page.goto(origin);await page.locator("#preset option").nth(11).waitFor({state:"attached"});
+ assert.equal(await page.locator("#preset option").count(),12);
+ await page.selectOption("#preset","premium-sudoku");await page.selectOption("#tier","beginner");
+ await page.fill("#seed","7");await page.fill("#count","2");await page.fill("#budget","4096");
+ await page.getByRole("button",{name:"Generate verified batch"}).click();
+ const ready=async(label)=>{const job=page.locator(".job").filter({has:page.getByText(label,{exact:true})}).first();await job.locator(".status.ready").waitFor({timeout:180000});return job;};
+ let sudoku=await ready("premium-sudoku");
+ await sudoku.getByRole("button",{name:"Preview 00001.svg",exact:true}).click();
+ await page.locator("#preview").waitFor({state:"visible"});
+ await page.waitForFunction(()=>document.querySelector("#preview").naturalWidth>0);
+ const d=page.waitForEvent("download");await sudoku.getByRole("button",{name:"Download puzzles.zip"}).click();const zip=await d;await zip.saveAs(path.join(evidence,"puzzles.zip"));
+ assert.equal((await fs.readFile(path.join(evidence,"puzzles.zip"))).subarray(0,2).toString(),"PK");
+ await sudoku.getByRole("checkbox").check();
+ await page.getByRole("button",{name:"Add selected batches to inventory"}).click();await ready("inventory");
+ await page.waitForFunction(()=>Array.from(document.querySelectorAll("#inventory tr")).some(r=>r.cells[0].textContent==="premium-sudoku"&&r.cells[1].textContent==="2"));
+ await page.selectOption("#preset","premium-nonogram");await page.selectOption("#tier","any");await page.fill("#seed","100000");await page.fill("#count","1");await page.fill("#height","10");await page.fill("#width","10");
+ await page.getByRole("button",{name:"Generate verified batch"}).click();const nonogram=await ready("premium-nonogram");await nonogram.getByRole("checkbox").check();
+ await page.fill("#title","Workstation test collection");await page.getByRole("button",{name:"Build selected collection"}).click();
+ const book=await ready("Workstation test collection");const pdfPromise=page.waitForEvent("download");await book.getByRole("button",{name:"Download interior.pdf"}).click();const pdf=await pdfPromise;await pdf.saveAs(path.join(evidence,"interior.pdf"));
+ assert.equal((await fs.readFile(path.join(evidence,"interior.pdf"))).subarray(0,4).toString(),"%PDF");
+ await book.getByRole("button",{name:"Preview cover.png"}).click();await page.waitForFunction(()=>document.querySelector("#preview-label").textContent==="edition/preview/cover.png"&&document.querySelector("#preview").naturalWidth>0);
+ await page.screenshot({path:path.join(evidence,"desktop.png"),fullPage:true});
+ await page.setViewportSize({width:390,height:844});await page.reload();await page.locator(".job").first().waitFor();
+ assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"mobile overflow");
+ await page.screenshot({path:path.join(evidence,"mobile.png"),fullPage:true});
+ assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
+ await fs.writeFile(path.join(evidence,"summary.json"),JSON.stringify({generation:true,inventory:true,mixed_print:true,download:true,preview:true,persistence:true,external_requests:0,page_errors:0},null,2));
+}finally{await browser.close();child.kill("SIGINT");await new Promise(resolve=>{if(child.exitCode!==null)resolve();else child.once("exit",resolve);});}

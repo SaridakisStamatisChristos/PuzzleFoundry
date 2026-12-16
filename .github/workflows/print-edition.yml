@@ -1,0 +1,40 @@
+name: Industrial paperback qualification
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [feature/industrial-v1, main]
+    paths: ['scripts/print_edition.py','scripts/test_print_edition.py','crates/cli/src/industrial.rs','crates/render/**']
+permissions:
+  contents: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y ghostscript poppler-utils fonts-dejavu-core
+      - run: python3 -m pip install -r scripts/print-requirements.txt
+      - run: python3 scripts/test_print_edition.py
+      - run: cargo +stable build --release -p puzzlefoundry
+      - run: |
+          set -euo pipefail
+          exe=target/release/puzzlefoundry
+          mkdir records editions
+          "$exe" sudoku-premium beginner 7 3 4096 sudoku
+          "$exe" nonogram-premium mixed 10 10 any 100000 3 4096 nonogram
+          "$exe" killer-premium easy 9100000 3 32768 killer
+          for family in kakuro cross-sums arithmetic star-battle battleships bridges slitherlink knight-path king-path; do
+            "$exe" physical-premium "$family" 11100000 1 4096 "$family"
+          done
+          for family in sudoku nonogram killer kakuro cross-sums arithmetic star-battle battleships bridges slitherlink knight-path king-path; do
+            for p in "$family"/*.json; do cp "$p" "records/$family-$(basename "$p")"; done
+          done
+          python3 scripts/print_edition.py "$exe" records editions/letter --title "Logic Puzzle Treasury" --theme midnight
+          python3 scripts/print_edition.py "$exe" records editions/compact --title "Logic Puzzle Treasury" --trim 6x9 --paper cream --theme forest
+          python3 scripts/print_edition.py "$exe" records editions/large --title "Logic Puzzle Treasury" --trim 8x10 --theme burgundy --template classic
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: print-editions
+          path: editions/

@@ -1,6 +1,7 @@
 use std::{fs,path::Path};
 use genres::Puzzle;
 mod qualify;
+mod industrial;
 fn load(path:&str)->Result<Puzzle,String>{
     let raw=fs::read_to_string(path).map_err(|e|e.to_string())?;
     let v:serde_json::Value=serde_json::from_str(&raw).map_err(|e|e.to_string())?;
@@ -49,6 +50,8 @@ fn load_killer(path:&Path)->Result<generate::killer::Premium,String>{
 fn run(a:&[String])->Result<(),String>{
     let a:Vec<_>=a.iter().map(String::as_str).collect();
     match a.as_slice(){
+        ["book-industrial",dir,title,subtitle,trim,template,out]=>industrial::book(dir,title,subtitle,trim,template,Path::new(out))?,
+        ["feed-premium",root,customer,date,source]=>{println!("{}",feed::deliver_premium(Path::new(root),customer,date,Path::new(source))?.display());}
         ["qualify",genre,seed,count,workers,dir]=>{
             qualify::run(genre,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?,usize::try_from(number(workers)?).map_err(|_|"workers overflow")?,Path::new(dir))?;
         }

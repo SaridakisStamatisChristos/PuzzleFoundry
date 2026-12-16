@@ -2,7 +2,7 @@
 resolver = "2"
 members = ["crates/rules", "crates/solver", "crates/genres", "crates/grade", "crates/generate", "crates/render", "crates/cli", "crates/books", "crates/feed"]
 [workspace.package]
-version = "0.1.0"
+version = "1.0.0"
 edition = "2021"
 rust-version = "1.85"
 [workspace.dependencies]

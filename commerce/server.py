@@ -86,7 +86,7 @@ if __name__=="__main__":
     p.add_argument("--delivery-root",type=Path,help="shared Rust daily delivery/reservation ledger")
     sub=p.add_subparsers(dest="command",required=True)
     serve=sub.add_parser("serve");serve.add_argument("--products",type=Path,required=True);serve.add_argument("--port",type=int,default=8091)
-    worker=sub.add_parser("work");worker.add_argument("executable",type=Path)
+    worker=sub.add_parser("work");worker.add_argument("executable",type=Path);worker.add_argument("--inventory",type=Path)
     token=sub.add_parser("token");token.add_argument("session");token.add_argument("--ttl",type=int,default=86400)
     claim=sub.add_parser("claim");claim.add_argument("session");claim.add_argument("--ttl",type=int,default=3600)
     sub.add_parser("prune")
@@ -98,7 +98,9 @@ if __name__=="__main__":
         if not secret.startswith("whsec_"): p.error("missing webhook secret")
         products=validate_products(json.loads(a.products.read_text(encoding="utf-8")))
         BoundedHTTPServer(("127.0.0.1",a.port),handler(ledger,stripe,secret,products)).serve_forever()
-    elif a.command=="work": print(work(ledger,a.executable.resolve()))
+    elif a.command=="work":
+        from inventory import Inventory
+        print(work(ledger,a.executable.resolve(),Inventory(a.inventory,a.executable) if a.inventory else None))
     elif a.command=="token": print(ledger.issue_token(a.session,a.ttl))
     elif a.command=="claim": print(ledger.issue_claim(a.session,a.ttl))
     elif a.command=="prune": print(ledger.prune_credentials())

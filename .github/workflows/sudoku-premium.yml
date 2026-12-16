@@ -1,5 +1,6 @@
 name: Premium Sudoku qualification
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [integration/premium-catalogue, main]
