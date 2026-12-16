@@ -21,3 +21,5 @@ if(["ships-4","bridges-8"].includes(p.title)){
   assert.ok(check(p,values));
   values[0]=0;deriveAux(layout,values,p.givens);assert.ok(!check(p,values));
 }
+
+if(raw.schema==="puzzlefoundry-physical-v1"){assert.ok(layoutFor(p),"premium native layout rejected");assert.ok(check(p,p.solution));}
