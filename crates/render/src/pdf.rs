@@ -1,0 +1,95 @@
+//! Minimal deterministic vector PDF 1.4 writer, using the standard Helvetica font.
+//! Not PDF/X or certified for any print-on-demand vendor.
+use genres::Puzzle;
+use std::fmt::Write as _;
+#[derive(Clone,Copy)]
+pub struct Trim{pub width:u32,pub height:u32}
+impl Trim{
+    pub const SIX_NINE:Self=Self{width:432,height:648};
+    pub const LETTER:Self=Self{width:612,height:792};
+    fn valid(self)->bool{(216..=864).contains(&self.width)&&(288..=1152).contains(&self.height)}
+}
+fn escaped(s:&str)->String{
+    s.chars().map(|c|if c.is_ascii_graphic()||c==' '{c}else{'?'}).fold(String::new(),|mut a,c|{if matches!(c,'(' | ')' | '\\'){a.push('\\');}a.push(c);a})
+}
+fn label(s:&mut String,x:f64,y:f64,size:f64,t:&str){
+    let _=writeln!(s,"BT /F1 {size:.2} Tf 1 0 0 1 {x:.2} {y:.2} Tm ({}) Tj ET",escaped(t));
+}
+pub fn title_page(trim:Trim,title:&str,subtitle:&str)->Result<String,String>{
+    if !trim.valid(){return Err("invalid trim".into());}
+    if title.len()>60||subtitle.len()>80{return Err("title too long".into());}
+    let mut s=String::new();
+    label(&mut s,36.0,trim.height as f64-100.0,18.0,title);
+    label(&mut s,36.0,trim.height as f64-140.0,10.0,subtitle);
+    Ok(s)
+}
+pub fn puzzle_page(p:&Puzzle,solution:bool,trim:Trim,index:usize)->Result<String,String>{
+    if !trim.valid(){return Err("invalid trim".into());}
+    let cert=p.certify()?;
+    let (h,w,lr,tc)=match p{
+        Puzzle::NumberPlacement{..}=>(9,9,0,0),
+        Puzzle::PictureGrid{clues}=>(clues.rows.len(),clues.cols.len(),clues.rows.iter().map(|c|c.len()).max().unwrap_or(0),clues.cols.iter().map(|c|c.len()).max().unwrap_or(0)),
+    };
+    let sw=trim.width as f64;let sh=trim.height as f64;
+    let step=((sw-72.0)/(w+lr)as f64).min((sh-140.0)/(h+tc)as f64).min(42.0);
+    if step<8.0{return Err("trim too small for puzzle".into());}
+    let x0=(sw-(w+lr)as f64*step)/2.0+lr as f64*step;
+    let y0=(sh+(h+tc)as f64*step)/2.0-tc as f64*step;
+    let mut s=String::from("0 G 0 g\n");
+    label(&mut s,36.0,sh-40.0,13.0,&format!("{} {}",if solution{"Solution"}else{"Puzzle"},index));
+    label(&mut s,36.0,24.0,9.0,&format!("{}",index));
+    for r in 0..h{for c in 0..w{
+        let x=x0+c as f64*step;let y=y0-(r+1)as f64*step;
+        match p{
+            Puzzle::NumberPlacement{givens}=>{
+                let v=if solution{cert.solution[r*w+c]}else{givens[r*w+c]};
+                if v!=0{label(&mut s,x+step*0.36,y+step*0.28,step*0.52,&v.to_string());}
+            }
+            Puzzle::PictureGrid{..}=>if solution&&cert.solution[r*w+c]==1{let _=writeln!(s,"0.25 g {x:.2} {y:.2} {step:.2} {step:.2} re f 0 g");},
+        }
+    }}
+    if let Puzzle::PictureGrid{clues}=p{
+        for(r,clue)in clues.rows.iter().enumerate(){for(i,v)in clue.iter().rev().enumerate(){label(&mut s,x0-(i as f64+0.75)*step,y0-(r as f64+0.68)*step,step*0.43,&v.to_string());}}
+        for(c,clue)in clues.cols.iter().enumerate(){for(i,v)in clue.iter().rev().enumerate(){label(&mut s,x0+(c as f64+0.25)*step,y0+(i as f64+0.25)*step,step*0.43,&v.to_string());}}
+    }
+    for r in 0..=h{
+        let y=y0-r as f64*step;let thick=if matches!(p,Puzzle::NumberPlacement{..})&&r%3==0{1.6}else{0.6};
+        let _=writeln!(s,"{thick} w {x0:.2} {y:.2} m {:.2} {y:.2} l S",x0+w as f64*step);
+    }
+    for c in 0..=w{
+        let x=x0+c as f64*step;let thick=if matches!(p,Puzzle::NumberPlacement{..})&&c%3==0{1.6}else{0.6};
+        let _=writeln!(s,"{thick} w {x:.2} {y0:.2} m {x:.2} {:.2} l S",y0-h as f64*step);
+    }Ok(s)
+}
+pub fn document(trim:Trim,pages:&[String])->Result<Vec<u8>,String>{
+    if !trim.valid()||pages.is_empty()||pages.len()>20_001{return Err("invalid PDF document".into());}
+    let kids=(0..pages.len()).map(|i|format!("{} 0 R",4+2*i)).collect::<Vec<_>>().join(" ");
+    let mut objs=vec![b"<< /Type /Catalog /Pages 2 0 R >>".to_vec(),
+        format!("<< /Type /Pages /Count {} /Kids [{kids}] >>",pages.len()).into_bytes(),
+        b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>".to_vec()];
+    for(i,p)in pages.iter().enumerate(){
+        objs.push(format!("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 {} {}] /Resources << /Font << /F1 3 0 R >> >> /Contents {} 0 R >>",trim.width,trim.height,5+2*i).into_bytes());
+        let mut b=format!("<< /Length {} >>\nstream\n",p.len()).into_bytes();b.extend(p.as_bytes());b.extend(b"\nendstream");objs.push(b);
+    }
+    let mut out=b"%PDF-1.4\n%\xE2\xE3\xCF\xD3\n".to_vec();let mut offsets=vec![];
+    for(i,b)in objs.iter().enumerate(){offsets.push(out.len());out.extend(format!("{} 0 obj\n",i+1).bytes());out.extend(b);out.extend(b"\nendobj\n");}
+    let xref=out.len();
+    out.extend(format!("xref\n0 {}\n0000000000 65535 f \n",objs.len()+1).bytes());
+    for x in offsets{out.extend(format!("{x:010} 00000 n \n").bytes());}
+    out.extend(format!("trailer\n<< /Size {} /Root 1 0 R >>\nstartxref\n{xref}\n%%EOF\n",objs.len()+1).bytes());
+    Ok(out)
+}
+pub fn puzzle_pdf(p:&Puzzle,solution:bool)->Result<Vec<u8>,String>{
+    let trim=Trim::SIX_NINE;document(trim,&[puzzle_page(p,solution,trim,1)?])
+}
+#[cfg(test)]
+mod tests{
+    use super::*;
+    #[test]fn xref(){
+        let bytes=document(Trim::LETTER,&["0 0 m 100 100 l S".into()]).unwrap();
+        let text=String::from_utf8_lossy(&bytes);
+        let xref=text.rsplit_once("startxref\n").unwrap().1.lines().next().unwrap().parse::<usize>().unwrap();
+        assert_eq!(&bytes[xref..xref+4],b"xref");
+        assert!(text.contains("/MediaBox [0 0 612 792]"));
+    }
+}

@@ -11,3 +11,6 @@ rules.workspace = true
 solver.workspace = true
 serde_json.workspace = true
 serde.workspace = true
+
+books.workspace = true
+feed.workspace = true

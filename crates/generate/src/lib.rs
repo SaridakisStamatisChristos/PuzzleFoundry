@@ -15,15 +15,33 @@ fn finish(seed:u64,puzzle:Puzzle)->Result<Entry,String>{
     let canonical=puzzle.canonical()?;
     Ok(Entry{seed,puzzle,certificate,grade,canonical})
 }
+// Randomized MRV backtracking samples beyond a single completed-grid orbit.
+fn sample_grid(v:&mut[u8],rng:&mut Rng)->bool{
+    let mut best=None;
+    let mut ties=0u64;
+    for i in 0..81{
+        if v[i]!=0{continue;}
+        let (r,c)=(i/9,i%9);let mut used=0u16;
+        for j in 0..9{
+            for k in [r*9+j,j*9+c,27*(r/3)+3*(c/3)+9*(j/3)+j%3]{
+                if v[k]!=0{used|=1<<(v[k]-1);}
+            }
+        }
+        let m=511&!used;
+        if m==0{return false;}
+        if best.map_or(true,|(_,b): (usize,u16)|m.count_ones()<b.count_ones()){best=Some((i,m));ties=1;}
+        else if best.is_some_and(|(_,b)|m.count_ones()==b.count_ones()){ties+=1;if rng.next_u64()%ties==0{best=Some((i,m));}}
+    }
+    let Some((i,m))=best else{return true;};
+    let mut digits:Vec<u8>=(1..=9).filter(|&x|m&(1<<(x-1))!=0).collect();rng.shuffle(&mut digits);
+    for x in digits{v[i]=x;if sample_grid(v,rng){return true;}v[i]=0;}
+    false
+}
 pub fn number(seed:u64,min_clues:usize)->Result<Entry,String>{
     if !(17..=80).contains(&min_clues){return Err("minimum clues must be 17..80".into());}
     let mut rng=Rng::new(seed);
-    let mut digits:Vec<u8>=(1..=9).collect();rng.shuffle(&mut digits);
-    let mut bands=[0,1,2];let mut stacks=[0,1,2];rng.shuffle(&mut bands);rng.shuffle(&mut stacks);
-    let mut rr=vec![];let mut cc=vec![];
-    for b in bands{let mut q=[0,1,2];rng.shuffle(&mut q);rr.extend(q.map(|x|b*3+x));}
-    for b in stacks{let mut q=[0,1,2];rng.shuffle(&mut q);cc.extend(q.map(|x|b*3+x));}
-    let mut givens=vec![0;81];for r in 0..9{for c in 0..9{givens[r*9+c]=digits[(rr[r]*3+rr[r]/3+cc[c])%9];}}
+    let mut givens=vec![0;81];
+    if !sample_grid(&mut givens,&mut rng){return Err("solution sampling failed".into());}
     let mut order:Vec<_>=(0..41).collect();rng.shuffle(&mut order);
     let model=rules::sudoku_model();let mut clues=81;
     for i in order{

@@ -25,3 +25,6 @@ pub fn svg(p:&Puzzle,solution:bool)->Result<String,String>{
     for c in 0..=w{let x=left+c*step;let thick=if matches!(p,Puzzle::NumberPlacement{..})&&c%3==0{3}else{1};let _=write!(s,"<path d=\"M{x} {top} V{}\" stroke=\"black\" stroke-width=\"{thick}\"/>",top+h*step);}
     s.push_str("</svg>");Ok(s)
 }
+
+pub mod pdf;
+pub mod archive;

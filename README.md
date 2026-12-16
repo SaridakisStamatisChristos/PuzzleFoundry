@@ -22,3 +22,13 @@ Output directories must not exist. Each accepted puzzle has a JSON record, puzzl
 Uniqueness uses finite-domain enumeration and independent Algorithm X for number placement, and line propagation/search plus row-prefix enumeration for pictures. Both must count exactly one and agree on the witness. The JSON certificate is a replayable verification record, not a proof log. Grading currently uses singles and line overlap; difficulty thresholds are uncalibrated. Canonicalization covers dihedral symmetries and digit relabeling, not full Sudoku equivalence or persistent cross-customer deduplication.
 
 See [implementation status](docs/STATUS.md) for what remains.
+
+## Local publishing
+```sh
+cargo run -p puzzlefoundry -- pdf number-pack/00001.json puzzle.pdf
+cargo run -p puzzlefoundry -- book number-pack "Number puzzles" 6x9 book.pdf
+cargo run -p puzzlefoundry -- pack number-pack number.zip
+cargo run -p puzzlefoundry -- feed deliveries customer-a 2026-12-16 number-pack/00001.json
+```
+
+Vector PDF uses standard Helvetica, with no external renderer; font embedding, print-vendor validation and cover templates are not yet provided. Feed delivery is local, with a persistent manifest registry under a shared root; scheduling and remote transport are not included. A stale lock or staging directory after a crash requires operator inspection. The number sampler uses randomized MRV search rather than a single base-grid orbit; it is not uniform.

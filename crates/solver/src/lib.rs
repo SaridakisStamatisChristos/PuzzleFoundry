@@ -52,7 +52,7 @@ pub fn propagate(m:&Model,d:&mut[u32])->bool {
             }
         }
         if d.contains(&0){return false;}
-        if old==d{return true;}
+        if old.as_slice()==&*d{return true;}
     }
 }
 pub fn count(m:&Model,givens:&[u8],limit:u32)->Result<Search,String>{

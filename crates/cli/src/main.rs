@@ -12,6 +12,19 @@ fn write_new(path:&Path,data:&str)->Result<(),String>{
     let mut f=fs::OpenOptions::new().write(true).create_new(true).open(path).map_err(|e|format!("{}: {e}",path.display()))?;
     f.write_all(data.as_bytes()).map_err(|e|e.to_string())
 }
+fn write_bytes(path:&Path,data:&[u8])->Result<(),String>{
+    use std::io::Write;
+    let mut f=fs::OpenOptions::new().write(true).create_new(true).open(path).map_err(|e|e.to_string())?;
+    f.write_all(data).map_err(|e|e.to_string())
+}
+fn pack_files(dir:&str)->Result<Vec<std::path::PathBuf>,String>{
+    let mut paths=Vec::new();
+    for f in fs::read_dir(dir).map_err(|e|e.to_string())?{
+        let f=f.map_err(|e|e.to_string())?;
+        if f.file_type().map_err(|e|e.to_string())?.is_file()&&f.path().extension().is_some_and(|x|x=="json"){paths.push(f.path());}
+    }
+    paths.sort();if paths.is_empty()||paths.len()>1000{return Err("pack must have 1..1000 JSON files".into());}Ok(paths)
+}
 fn run(a:&[String])->Result<(),String>{
     let a:Vec<_>=a.iter().map(String::as_str).collect();
     match a.as_slice(){
@@ -29,11 +42,36 @@ fn run(a:&[String])->Result<(),String>{
         ["verify",path]=>println!("{}",json(&load(path)?.certify()?)?),
         ["grade",path]=>println!("{}",json(&grade::grade(&load(path)?)?)?),
         ["render",path,out]=>write_new(Path::new(out),&render::svg(&load(path)?,false)?)?,
+        ["pdf",path,out]=>write_bytes(Path::new(out),&render::pdf::puzzle_pdf(&load(path)?,false)?)?,
+        ["book",dir,title,trim,out]=>{
+            let trim=match *trim{"6x9"=>render::pdf::Trim::SIX_NINE,"letter"=>render::pdf::Trim::LETTER,_=>return Err("trim must be 6x9 or letter".into())};
+            let puzzles=pack_files(dir)?.iter().map(|p|load(p.to_str().ok_or("non-UTF8 path")?)).collect::<Result<Vec<_>,_>>()?;
+            write_bytes(Path::new(out),&books::interior(title,&puzzles,trim)?)?;
+        }
+        ["pack",dir,out]=>{
+            let mut entries=Vec::new();let mut seen=std::collections::HashSet::new();
+            for(i,p)in pack_files(dir)?.iter().enumerate(){
+                let puzzle=load(p.to_str().ok_or("non-UTF8 path")?)?;
+                let cert=puzzle.certify()?;let grade=grade::grade(&puzzle)?;let key=puzzle.canonical()?;
+                if !grade.solved||!seen.insert(key){return Err("duplicate or trial-only puzzle".into());}
+                let name=format!("{:05}",i+1);
+                entries.push((format!("{name}.json"),json(&serde_json::json!({"puzzle":puzzle,"certificate":cert,"grade":grade}))?.into_bytes()));
+                entries.push((format!("{name}.svg"),render::svg(&puzzle,false)?.into_bytes()));
+                entries.push((format!("{name}-solution.svg"),render::svg(&puzzle,true)?.into_bytes()));
+                entries.push((format!("{name}.pdf"),render::pdf::puzzle_pdf(&puzzle,false)?));
+                entries.push((format!("{name}-solution.pdf"),render::pdf::puzzle_pdf(&puzzle,true)?));
+            }
+            write_bytes(Path::new(out),&render::archive::zip(&entries)?)?;
+        }
+        ["feed",root,customer,date,path]=>{
+            let e:generate::Entry=serde_json::from_str(&fs::read_to_string(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+            println!("{}",feed::deliver(Path::new(root),customer,date,&e)?.display());
+        }
         ["solve-rules",path]=>{
             let m=rules::parse(&fs::read_to_string(path).map_err(|e|e.to_string())?)?;
             println!("{}",json(&solver::count(&m,&vec![0;m.cells],2)?)?);
         }
-        _=>return Err("usage: puzzlefoundry generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | grade FILE | render FILE NEW_SVG | solve-rules FILE".into()),
+        _=>return Err("usage: puzzlefoundry generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | feed ROOT CUSTOMER YYYY-MM-DD FILE | solve-rules FILE".into()),
     }Ok(())
 }
 fn main(){if let Err(e)=run(&std::env::args().skip(1).collect::<Vec<_>>()){eprintln!("{e}");std::process::exit(2);}}

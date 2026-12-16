@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/rules", "crates/solver", "crates/genres", "crates/grade", "crates/generate", "crates/render", "crates/cli"]
+members = ["crates/rules", "crates/solver", "crates/genres", "crates/grade", "crates/generate", "crates/render", "crates/cli", "crates/books", "crates/feed"]
 [workspace.package]
 version = "0.1.0"
 edition = "2021"
@@ -14,3 +14,6 @@ genres = { path = "crates/genres" }
 grade = { path = "crates/grade" }
 generate = { path = "crates/generate" }
 render = { path = "crates/render" }
+
+books = { path = "crates/books" }
+feed = { path = "crates/feed" }
