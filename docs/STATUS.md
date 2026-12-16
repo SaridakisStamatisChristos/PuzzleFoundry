@@ -97,3 +97,6 @@
 
 ## Native clue-only publishing (CI pending)
 - Recognized Kakuro and Star Battle rules now produce single-page vector SVG/PDF editions (black split clue cells and irregular regions/star glyphs); no answer values in puzzle views. All other models retain explicit rule sheets. Render smoke and no-hidden-digit tests added. Native browser editing not yet specialized.
+
+## Full catalogue qualification workflow (execution pending)
+- 25 configurations (2 base + 23 custom), three accepted puzzles per configuration, 75 total. Checks distinct canonical keys within each configuration, independent Rust counts/proofs and deduction gates, checked published JSON through both Rust and independent browser validators, SVG XML, ZIP CRC and PDF header/trailer, and book production. Fail closed if any configuration cannot deliver the requested count. This is a separate catalogue gate, not a 75-puzzle replacement for the already completed 10,000-puzzle run. PDF checks are structural, not visual or print-vendor approval.
