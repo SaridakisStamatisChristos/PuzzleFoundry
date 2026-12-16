@@ -117,3 +117,6 @@
 
 ## Test-mode commerce boundary (CI pending)
 - Public storefront qualification 49816415922 passed. Added signed raw-body webhook verification, independent Stripe test-session/line-item lookup, fixed-price allowlist, durable idempotent SQLite order queue, proof-gated private ZIP worker and expiring hashed bearer-token access with integrity checks and operator revocation. Mock paid-order-to-download smoke workflow. No live Stripe mode, subscriptions, automatic customer authentication/email, or unified daily/commercial ledger; no deployment. Manual refunds/dispute reconciliation remains necessary.
+
+## Offline calibration pipeline (CI pending)
+- Canonical IDs now in base published ZIP JSON; player optionally exports v2 hashed puzzle ID and random attempt identifier. Verified reference index, strict record filtering, per-puzzle medians, preset/size/score-scheme stratification, monotone curves and disjoint puzzle holdout MAE versus a constant baseline. Insufficient-data gates and fixture-only labels. No genuine human observations yet, no production regrading; empirical calibration remains unestablished.

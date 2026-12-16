@@ -47,6 +47,7 @@ fn run(a:&[String])->Result<(),String>{
             }
             println!("generated {} independently unique logic-solvable puzzles",entries.len());
         }
+        ["canonical",path]=>println!("{}",load(path)?.canonical()?),
         ["verify",path]=>println!("{}",json(&load(path)?.certify()?)?),
         ["prove-cdcl",path,out]=>write_new(Path::new(out),&json(&load(path)?.prove_cdcl()?)?)?,
         ["prove",path,out]=>{
@@ -60,6 +61,10 @@ fn run(a:&[String])->Result<(),String>{
             let puzzle=load(path)?;
             if cert.count!=1||cert.solution!=proof.solution{return Err("certificate/proof mismatch".into());}
             puzzle.verify_proof(&proof)?;
+            if let Some(key)=record.get("canonical"){
+                let key=key.as_str().ok_or("invalid canonical key")?;
+                if key!=puzzle.canonical()?&&key!=puzzle.legacy_canonical()?{return Err("canonical key mismatch".into());}
+            }
             let fresh=grade::grade(&puzzle)?;
             if !fresh.solved||fresh.trace.is_empty(){return Err("not logic-solvable".into());}
             if serde_json::to_value(&fresh).map_err(|e|e.to_string())?!=*record.get("grade").ok_or("missing grade")?{return Err("grading record mismatch".into());}
@@ -90,9 +95,9 @@ fn run(a:&[String])->Result<(),String>{
                 verified.push((grade.score,key,puzzle,cert,grade,proof));
             }
             verified.sort_by(|a,b|(&a.0,&a.1).cmp(&(&b.0,&b.1)));
-            for(i,(_,_,puzzle,cert,grade,proof))in verified.into_iter().enumerate(){
+            for(i,(_,key,puzzle,cert,grade,proof))in verified.into_iter().enumerate(){
                 let name=format!("{:05}",i+1);
-                entries.push((format!("{name}.json"),json(&serde_json::json!({"puzzle":puzzle,"certificate":cert,"grade":grade,"proof":proof}))?.into_bytes()));
+                entries.push((format!("{name}.json"),json(&serde_json::json!({"puzzle":puzzle,"certificate":cert,"grade":grade,"proof":proof,"canonical":key}))?.into_bytes()));
                 entries.push((format!("{name}.svg"),render::svg(&puzzle,false)?.into_bytes()));
                 entries.push((format!("{name}-solution.svg"),render::svg(&puzzle,true)?.into_bytes()));
                 entries.push((format!("{name}.pdf"),render::pdf::puzzle_pdf(&puzzle,false)?));

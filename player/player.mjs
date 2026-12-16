@@ -2,6 +2,8 @@ import {normalize,check,rulesText,hint,fresh} from "./engine.mjs";
 import {layoutFor,nativeRules} from "./layouts.mjs";
 const $=id=>document.getElementById(id);
 let layout=null;
+let timingKey=null,attemptId=null;
+function newAttempt(){attemptId=globalThis.crypto?.randomUUID?.()??null;}
 let puzzle=null,values=[],history=[],started=0,finished=null,hints=0,selected=0;
 function element(tag,text){const e=document.createElement(tag);if(text!==undefined)e.textContent=text;return e;}
 function message(s){$("status").textContent=s;}
@@ -101,7 +103,7 @@ function render(){
 }
 function load(raw){
   const next=normalize(raw);
-  puzzle=next;layout=layoutFor(next);values=fresh(next);history=[];selected=layout?.type==="kakuro"?layout.white[0]:0;hints=0;started=performance.now();finished=null;
+  puzzle=next;timingKey=typeof raw.canonical==='string'&&raw.canonical.length<=1000000?raw.canonical:null;newAttempt();layout=layoutFor(next);values=fresh(next);history=[];selected=layout?.type==="kakuro"?layout.white[0]:0;hints=0;started=performance.now();finished=null;
   render();message("Puzzle loaded.");
 }
 $("file").addEventListener("change",async e=>{
@@ -113,7 +115,7 @@ $("sample").addEventListener("click",()=>load({genre:"number_placement",givens:A
 $("pictureSample").addEventListener("click",()=>load({genre:"picture_grid",clues:{rows:[[1],[3],[5],[3],[1]],cols:[[1],[3],[5],[3],[1]]}}));
 $("undo").addEventListener("click",()=>{if(!puzzle||!history.length)return;const x=history.pop();values[x.i]=x.previous;finished=null;paint(x.i);message("Undone.");});
 $("clear").addEventListener("click",()=>edit(selected,0));
-$("reset").addEventListener("click",()=>{if(!puzzle)return;values=fresh(puzzle);history=[];hints=0;started=performance.now();finished=null;render();message("Restarted.");});
+$("reset").addEventListener("click",()=>{if(!puzzle)return;values=fresh(puzzle);history=[];hints=0;newAttempt();started=performance.now();finished=null;render();message("Restarted.");});
 $("check").addEventListener("click",()=>{
   if(!puzzle)return;
   if(check(puzzle,values)){finished=performance.now();message("Solved! All rules satisfied. Hints used: "+hints+".");}
@@ -128,9 +130,15 @@ $("board").addEventListener("keydown",e=>{
   else if(e.key==="Backspace"||e.key==="Delete"){e.preventDefault();edit(selected,0);}
   else if(/^[1-9]$/.test(e.key)){e.preventDefault();edit(selected,Number(e.key));}
 });
-$("export").addEventListener("click",()=>{
+$("export").addEventListener("click",async()=>{
   if(!puzzle||finished===null){message("Complete and check the puzzle first.");return;}
   const data={schema:"puzzlefoundry-local-timing-v1",genre:puzzle.kind,width:puzzle.width,height:puzzle.height,seconds:Math.round((finished-started)/1000),hints};
+  if(timingKey&&attemptId&&globalThis.crypto?.subtle){
+    const id=attemptId;
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(timingKey));
+    if(id!==attemptId||finished===null){message("Puzzle changed during export.");return;}
+    Object.assign(data,{schema:"puzzlefoundry-local-timing-v2",puzzle_hash:Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,"0")).join(""),attempt_id:id});
+  }
   const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}));
   const a=element("a");a.href=url;a.download="puzzle-timing.json";a.click();URL.revokeObjectURL(url);
 });
