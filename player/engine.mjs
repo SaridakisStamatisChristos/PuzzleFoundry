@@ -1,3 +1,4 @@
+import {physicalLayout,checkPhysical} from "./physical.mjs";
 // Independent browser-side validation. No network, dependencies or executable
 // user-supplied rules. This checks completed boards, not uniqueness proofs.
 const integer=(x,min,max)=>Number.isInteger(x)&&x>=min&&x<=max;
@@ -40,6 +41,7 @@ export function normalize(raw){
     }
     board={kind:"picture",width:cols.length,height:rows.length,order:2,givens:Array(rows.length*cols.length).fill(0),rows,cols,title:"Picture logic"};
   }else board=validateCustom(p);
+  if(raw.schema==="puzzlefoundry-physical-v1"){board.physical=raw.spec;if(!physicalLayout(board))fail("Invalid physical specification.");}
   // Hints are optional and only accepted if the embedded witness satisfies
   // the displayed constraints. This is not a proof verification in the browser.
   const sol=raw.proof?.solution??raw.certificate?.solution;
@@ -62,6 +64,7 @@ export function check(p,v){
     for(let c=0;c<w;c++)if(!equal(runs(Array.from({length:h},(_,r)=>v[r*w+c]-1)),p.cols[c]))return false;
     return true;
   }
+  if(p.physical&&!checkPhysical(p,v))return false;
   return p.rules.every(rule=>{
     if(rule.AllDifferent)return unit(rule.AllDifferent.map(i=>v[i]));
     if(rule.Less)return v[rule.Less.left]<v[rule.Less.right];

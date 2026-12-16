@@ -21,11 +21,11 @@ function paint(i){
   if(layout?.type==="ships"){
     b.textContent=v===2?"■":v===1?"×":"";
     b.classList.toggle("filled",v===2);b.classList.toggle("empty",v===1);
-    b.setAttribute("aria-label","Row "+(Math.floor(i/4)+1)+", column "+(i%4+1)+", "+["unknown","water","ship"][v]+(puzzle.givens[i]?" (fixed)":""));
+    b.setAttribute("aria-label","Row "+(Math.floor(i/(layout.n??4))+1)+", column "+(i%(layout.n??4)+1)+", "+["unknown","water","ship"][v]+(puzzle.givens[i]?" (fixed)":""));
     return;
   }
   if(layout?.type==="bridges"){
-    const [a,c]=layout.edges[i],fixed=puzzle.givens[i],aux=puzzle.givens[10+i];
+    const [a,c]=layout.edges[i],fixed=puzzle.givens[i],aux=layout.physical?0:puzzle.givens[10+i];
     const clue=fixed?" (fixed)":aux===1?" (must be zero)":aux===2?" (at least one)":"";
     b.textContent="I"+(a+1)+"–I"+(c+1)+": "+(v===0?"?":v-1)+clue;
     b.setAttribute("aria-label",b.textContent);
@@ -51,8 +51,8 @@ function drawGraph(){
   const svg=$("graph");svg.replaceChildren();
   const ns="http://www.w3.org/2000/svg";
   const add=(tag,attrs,t)=>{const a=document.createElementNS(ns,tag);for(const[k,v]of Object.entries(attrs))a.setAttribute(k,v);if(t)a.textContent=t;svg.append(a);};
-  const pos=i=>layout.type==="bridges"?ISLANDS[i].map(v=>22+v*54):[22+i%layout.width*68,22+Math.floor(i/layout.width)*68];
-  svg.setAttribute("viewBox",layout.type==="bridges"?"0 0 260 260":"0 0 "+(44+68*(layout.width-1))+" "+(44+68*(layout.height-1)));
+  const pos=i=>layout.physical?[22+layout.nodes[i]%layout.side*54,22+Math.floor(layout.nodes[i]/layout.side)*54]:layout.type==="bridges"?ISLANDS[i].map(v=>22+v*54):[22+i%layout.width*68,22+Math.floor(i/layout.width)*68];
+  svg.setAttribute("viewBox",layout.physical?"0 0 "+(44+54*(layout.width-1))+" "+(44+54*(layout.height-1)):layout.type==="bridges"?"0 0 260 260":"0 0 "+(44+68*(layout.width-1))+" "+(44+68*(layout.height-1)));
   if(layout.type==="bridges"){
     layout.edges.forEach(([a,b],i)=>{
       const [x,y]=pos(a),[xx,yy]=pos(b),v=values[i];
@@ -66,7 +66,7 @@ function drawGraph(){
         add("text",{x:mx,y:my+4,fill:"#65726e","text-anchor":"middle","font-size":10},"×");
       }
     });
-    ISLANDS.forEach((_,i)=>{
+    (layout.physical?layout.nodes:ISLANDS).forEach((_,i)=>{
       const[x,y]=pos(i);
       add("circle",{cx:x,cy:y,r:13,fill:"white",stroke:"#172a2c","stroke-width":1.5});
       add("text",{x,y:y+4,"text-anchor":"middle","font-size":12,fill:"#172a2c"},String(layout.clues[i]));
@@ -81,9 +81,10 @@ function drawGraph(){
   });
   for(let i=0;i<layout.width*layout.height;i++){
     const[x,y]=pos(i);
-    add("circle",{cx:x,cy:y,r:12,fill:"white",stroke:"#172a2c"});
-    add("text",{x,y:y+4,"text-anchor":"middle","font-size":10,fill:"#172a2c"},(i===layout.start?"S":i===layout.end?"E":"")+(i+1));
+    add("circle",{cx:x,cy:y,r:layout.loop?2:12,fill:layout.loop?"#172a2c":"white",stroke:"#172a2c"});
+    if(!layout.loop)add("text",{x,y:y+4,"text-anchor":"middle","font-size":10,fill:"#172a2c"},(i===layout.start?"S":i===layout.end?"E":"")+(i+1));
   }
+  if(layout.loop){const n=layout.width-1;layout.clues.forEach((v,i)=>{if(v!==null)add("text",{x:49+i%n*54,y:53+Math.floor(i/n)*54,"text-anchor":"middle","font-size":14,fill:"#172a2c"},String(v));});}
 }
 function render(){
   const p=puzzle;$("title").textContent=p.title;
@@ -93,13 +94,14 @@ function render(){
   board.classList.toggle("edge-board",edgeView);
   board.style.gridTemplateColumns=(p.kind==="picture"?"minmax(3rem,auto) ":"")+"repeat("+p.width+",minmax(2rem,1fr))";
   if(layout?.type==="ships"){
-    board.style.gridTemplateColumns="minmax(2rem,auto) repeat(4,minmax(2rem,1fr))";
+    const n=layout.n??4;
+    board.style.gridTemplateColumns="minmax(2rem,auto) repeat("+n+",minmax(2rem,1fr))";
     board.append(element("span",""));
-    for(let c=0;c<4;c++){const clue=element("span",layout.clues[2*c+1]);clue.className="colclue";board.append(clue);}
-    for(let r=0;r<4;r++){
+    for(let c=0;c<n;c++){const clue=element("span",layout.clues[2*c+1]);clue.className="colclue";board.append(clue);}
+    for(let r=0;r<n;r++){
       const clue=element("span",layout.clues[2*r]);clue.className="rowclue";board.append(clue);
-      for(let c=0;c<4;c++){
-        const i=r*4+c,b=element("button");b.type="button";b.className="cell";b.dataset.cell=i;
+      for(let c=0;c<n;c++){
+        const i=r*n+c,b=element("button");b.type="button";b.className="cell";b.dataset.cell=i;
         if(p.givens[i])b.classList.add("given");
         b.addEventListener("click",()=>{choose(i);edit(i,(values[i]+1)%3);});
         b.addEventListener("focus",()=>choose(i));board.append(b);paint(i);
@@ -129,8 +131,9 @@ function render(){
         layout.clues.forEach((clue,k)=>{if(clue.cell===i){b.classList.add("split");const label=element("span",layout.targets[k]);label.className=clue.horizontal?"right-clue":"down-clue";b.append(label);labels.push((clue.horizontal?"Right sum ":"Down sum ")+layout.targets[k]);}});
         b.setAttribute("aria-label",labels.join(", ")||"Blocked cell");board.append(b);continue;
       }
-      if(layout?.type==="star"){
+      if(layout?.type==="star"||layout?.type==="arithmetic"){
         const reg=layout.regions;
+        if(layout.type==="arithmetic"){b.classList.add("arithmetic-cell");if(layout.labels[i]!==undefined)b.dataset.sum=layout.labels[i];}
         if(c===0||reg[i]!==reg[i-1])b.classList.add("block-left");
         if(r===0||reg[i]!==reg[i-p.width])b.classList.add("block-top");
         if(c===p.width-1)b.classList.add("block-right");if(r===p.height-1)b.classList.add("block-bottom");
@@ -168,14 +171,14 @@ $("clear").addEventListener("click",()=>edit(selected,0));
 $("reset").addEventListener("click",()=>{if(!puzzle)return;values=fresh(puzzle);refreshAux();history=[];hints=0;newAttempt();started=performance.now();finished=null;render();message("Restarted.");});
 $("check").addEventListener("click",()=>{
   if(!puzzle)return;
-  if(check(puzzle,values)){finished=performance.now();message("Solved! All rules satisfied. Hints used: "+hints+".");}
+  if(check(puzzle,values)){finished??=performance.now();message("Solved! All rules satisfied. Hints used: "+hints+".");}
   else message(values.includes(0)?"Some cells are unfinished.":"At least one rule is not satisfied.");
 });
 $("hint").addEventListener("click",()=>{if(!puzzle)return;const h=hint(puzzle,values);if(h&&(layout?.primary===undefined||h.cell<layout.primary)){choose(h.cell);edit(h.cell,h.value);hints++;message("One cell revealed.");}});
 $("board").addEventListener("keydown",e=>{
   if(!puzzle)return;
   const edgeView=["graph","bridges"].includes(layout?.type);
-  const w=edgeView?2:layout?.type==="ships"?4:puzzle.width,h=edgeView?Math.ceil((layout?.primary??values.length)/2):layout?.type==="ships"?4:puzzle.height,r=Math.floor(selected/w),c=selected%w;
+  const w=edgeView?2:layout?.type==="ships"?(layout.n??4):puzzle.width,h=edgeView?Math.ceil((layout?.primary??values.length)/2):layout?.type==="ships"?(layout.n??4):puzzle.height,r=Math.floor(selected/w),c=selected%w;
   const nav={ArrowLeft:r*w+Math.max(0,c-1),ArrowRight:r*w+Math.min(w-1,c+1),ArrowUp:Math.max(0,r-1)*w+c,ArrowDown:Math.min(h-1,r+1)*w+c};
   if(Object.hasOwn(nav,e.key)){e.preventDefault();const next=nav[e.key];const b=$("board").querySelector('[data-cell="'+next+'"]');if(b){choose(next);b.focus();}}
   else if(e.key==="Backspace"||e.key==="Delete"){e.preventDefault();edit(selected,0);}

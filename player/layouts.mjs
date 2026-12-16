@@ -1,3 +1,4 @@
+import {physicalLayout,physicalRules} from "./physical.mjs";
 // Recognize exact built-in models; never trust a title as a semantic contract.
 const same=(a,b)=>JSON.stringify(a,(_,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v)===JSON.stringify(b,(_,v)=>v&&typeof v==="object"&&!Array.isArray(v)?Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
 const range=n=>Array.from({length:n},(_,i)=>i);
@@ -71,6 +72,7 @@ export function fleetLayout(p){
 // Derive hidden variables from visible input only, never the witness.
 // Fixed auxiliary givens remain fixed so independent rule checking rejects conflicts.
 export function deriveAux(l,values,givens){
+  if(l?.physical)return values;
   if(l?.type==="ships")l.edges.forEach(([a,b],j)=>{
     const i=16+j;
     values[i]=givens[i]||(values[a]===1||values[b]===1?1:values[a]===2&&values[b]===2?2:0);
@@ -82,6 +84,7 @@ export function deriveAux(l,values,givens){
 }
 export function layoutFor(p){
   if(p.kind!=="custom")return null;
+  if(p.physical)return physicalLayout(p);
   const fleet=fleetLayout(p);if(fleet)return fleet;
   const graph=graphLayout(p.title);
   if(graph&&p.order===2&&p.givens.length===graph.edges.length&&same(p.rules,graph.rules))return graph;
@@ -132,6 +135,7 @@ export function layoutFor(p){
   return null;
 }
 export function nativeRules(l,p){
+  if(l.physical)return physicalRules(l);
   if(l.type==="ships"){
     const coord=i=>"R"+(Math.floor(i/4)+1)+"C"+(i%4+1);
     const out=["Place one two-cell ship and two single-cell ships. Ships may not touch, including diagonally. Use row and column counts. Mark all other cells water."];

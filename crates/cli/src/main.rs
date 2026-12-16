@@ -30,11 +30,50 @@ fn load_custom(path:&Path)->Result<generate::custom::CustomEntry,String>{
     let e=serde_json::from_slice(&fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
     generate::custom::verify_entry(&e)?;Ok(e)
 }
+fn load_physical(path:&Path)->Result<generate::premium::Entry,String>{
+    let p=serde_json::from_slice(&fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+    generate::premium::verify(&p)?;Ok(p)
+}
 fn run(a:&[String])->Result<(),String>{
     let a:Vec<_>=a.iter().map(String::as_str).collect();
     match a.as_slice(){
         ["qualify",genre,seed,count,workers,dir]=>{
             qualify::run(genre,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?,usize::try_from(number(workers)?).map_err(|_|"workers overflow")?,Path::new(dir))?;
+        }
+        ["physical-premium",family,seed,count,budget,dir]|["physical-premium",family,seed,count,budget,dir,_]=>{
+            let n=|s:&str|usize::try_from(number(s)?).map_err(|_|"integer overflow".to_string());
+            let tier=a.get(6).copied().filter(|&t|t!="any");
+            let(entries,report)=generate::premium::batch_tier(family,tier,number(seed)?,n(count)?,n(budget)?)?;
+            let dir=Path::new(dir);fs::create_dir(dir).map_err(|e|e.to_string())?;
+            for(i,e)in entries.iter().enumerate(){let name=format!("{:05}",i+1);
+                write_new(&dir.join(format!("{name}.json")),&json(e)?)?;
+                for(suffix,sol)in [("",false),("-solution",true)]{write_new(&dir.join(format!("{name}{suffix}.svg")),&render::premium::svg(&e.spec,&e.puzzle.givens,&e.proof.solution,sol)?)?;}
+            }println!("{}",json(&report)?);
+        }
+        ["verify-physical",path]=>{load_physical(Path::new(path))?;println!("valid physical puzzle, checked proof and deduction trace");}
+        ["physical-guide",path,out]=>write_new(Path::new(out),&generate::premium::guide(&load_physical(Path::new(path))?)?)?,
+        ["pack-physical",dir,out]=>{
+            let mut entries=vec![];let mut seen=std::collections::HashSet::new();
+            for(i,path)in pack_files(dir)?.iter().enumerate(){
+                let e=load_physical(path)?;if !seen.insert(e.canonical.clone()){return Err("duplicate physical puzzle".into());}
+                let name=format!("{:05}",i+1);let trim=render::pdf::Trim::LETTER;
+                entries.push((format!("{name}.json"),json(&e)?.into_bytes()));
+                entries.push((format!("{name}-guide.md"),generate::premium::guide(&e)?.into_bytes()));
+                for(suffix,sol)in [("",false),("-solution",true)]{
+                    entries.push((format!("{name}{suffix}.svg"),render::premium::svg(&e.spec,&e.puzzle.givens,&e.proof.solution,sol)?.into_bytes()));
+                    entries.push((format!("{name}{suffix}.pdf"),render::pdf::document(trim,&[render::premium::page(&e.spec,&e.puzzle.givens,&e.proof.solution,sol,trim,i+1)?])?));
+                }
+            }write_bytes(Path::new(out),&render::archive::zip(&entries)?)?;
+        }
+        ["book-physical",dir,title,out]=>{
+            let trim=render::pdf::Trim::LETTER;let mut entries=vec![];let mut seen=std::collections::HashSet::new();
+            for path in pack_files(dir)?{let e=load_physical(&path)?;if !seen.insert(e.canonical.clone()){return Err("duplicate physical puzzle".into());}entries.push(e);}
+            entries.sort_by_key(|e|(e.trace.probes,e.trace.waves,e.canonical.clone()));
+            let mut pages=vec![render::pdf::title_page(trim,title,"Independently checked logic puzzles.")?];
+            for(i,e)in entries.iter().enumerate(){pages.push(render::premium::page(&e.spec,&e.puzzle.givens,&e.proof.solution,false,trim,i+1)?);}
+            pages.push(render::pdf::title_page(trim,"Solutions","Complete verified solutions.")?);
+            for(i,e)in entries.iter().enumerate(){pages.push(render::premium::page(&e.spec,&e.puzzle.givens,&e.proof.solution,true,trim,i+1)?);}
+            write_bytes(Path::new(out),&render::pdf::document(trim,&pages)?)?;
         }
         ["generate",genre,seed,count,workers,dir]=>{
             let entries=generate::batch(genre,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?,usize::try_from(number(workers)?).map_err(|_|"workers overflow")?)?;
@@ -173,7 +212,7 @@ fn run(a:&[String])->Result<(),String>{
             let m=rules::parse(&fs::read_to_string(path).map_err(|e|e.to_string())?)?;
             println!("{}",json(&solver::count(&m,&vec![0;m.cells],2)?)?);
         }
-        _=>return Err("usage: puzzlefoundry qualify number|picture SEED COUNT WORKERS NEW_DIR | generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | prove-cdcl FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | reserve-purchase ROOT ID RECORDS_DIR | feed-custom ROOT CUSTOMER YYYY-MM-DD FILE | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
+        _=>return Err("usage: puzzlefoundry physical-premium FAMILY SEED COUNT BUDGET NEW_DIR [TIER] | verify-physical FILE | physical-guide FILE NEW_MD | pack-physical DIR NEW_ZIP | book-physical DIR TITLE NEW_PDF | qualify number|picture SEED COUNT WORKERS NEW_DIR | generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | prove-cdcl FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | reserve-purchase ROOT ID RECORDS_DIR | feed-custom ROOT CUSTOMER YYYY-MM-DD FILE | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
     }Ok(())
 }
 fn main(){if let Err(e)=run(&std::env::args().skip(1).collect::<Vec<_>>()){eprintln!("{e}");std::process::exit(2);}}
