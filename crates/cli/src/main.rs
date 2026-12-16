@@ -30,11 +30,57 @@ fn load_custom(path:&Path)->Result<generate::custom::CustomEntry,String>{
     let e=serde_json::from_slice(&fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
     generate::custom::verify_entry(&e)?;Ok(e)
 }
+fn load_nonogram(path:&Path)->Result<generate::nonogram::Premium,String>{
+    let p=serde_json::from_slice(&fs::read(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
+    generate::nonogram::verify(&p)?;Ok(p)
+}
 fn run(a:&[String])->Result<(),String>{
     let a:Vec<_>=a.iter().map(String::as_str).collect();
     match a.as_slice(){
         ["qualify",genre,seed,count,workers,dir]=>{
             qualify::run(genre,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?,usize::try_from(number(workers)?).map_err(|_|"workers overflow")?,Path::new(dir))?;
+        }
+        ["nonogram-premium",theme,height,width,tier,seed,count,budget,dir]=>{
+            let n=|s:&str|usize::try_from(number(s)?).map_err(|_|"integer overflow".to_string());
+            let tier=if *tier=="any"{None}else{Some(generate::nonogram::Tier::parse(tier)?)};
+            let(entries,report)=generate::nonogram::batch(theme,n(height)?,n(width)?,number(seed)?,tier,n(count)?,n(budget)?)?;
+            let dir=Path::new(dir);fs::create_dir(dir).map_err(|e|format!("output directory must be new: {e}"))?;
+            for(i,e)in entries.iter().enumerate(){
+                let name=format!("{:05}",i+1);
+                write_new(&dir.join(format!("{name}.json")),&json(e)?)?;
+                for(suffix,sol)in [("",false),("-solution",true)]{
+                    write_new(&dir.join(format!("{name}{suffix}.svg")),&render::nonogram::svg(&e.puzzle.clues,&e.proof,sol)?)?;
+                }
+            }
+            println!("{}",json(&report)?);
+        }
+        ["verify-nonogram",path]=>{load_nonogram(Path::new(path))?;println!("valid premium Nonogram and independent deduction proof");}
+        ["nonogram-guide",path,out]=>write_new(Path::new(out),&generate::nonogram::guide(&load_nonogram(Path::new(path))?)?)?,
+        ["pack-nonogram",dir,out]=>{
+            let mut entries=vec![];let mut seen=std::collections::HashSet::new();
+            for(i,path)in pack_files(dir)?.iter().enumerate(){
+                let p=load_nonogram(path)?;if !seen.insert(p.canonical.clone()){return Err("duplicate premium Nonogram".into());}
+                let name=format!("{:05}",i+1);let clues=&p.puzzle.clues;let trim=render::nonogram::trim_for(clues);
+                entries.push((format!("{name}.json"),json(&p)?.into_bytes()));
+                entries.push((format!("{name}-guide.md"),generate::nonogram::guide(&p)?.into_bytes()));
+                for(suffix,sol)in [("",false),("-solution",true)]{
+                    entries.push((format!("{name}{suffix}.svg"),render::nonogram::svg(clues,&p.proof,sol)?.into_bytes()));
+                    let page=render::nonogram::page(clues,&p.proof,sol,trim,i+1,p.quality.tier.name(),&p.art.theme)?;
+                    entries.push((format!("{name}{suffix}.pdf"),render::pdf::document(trim,&[page])?));
+                }
+            }
+            write_bytes(Path::new(out),&render::archive::zip(&entries)?)?;
+        }
+        ["book-nonogram",dir,title,trim,out]=>{
+            let trim=match *trim{"6x9"=>render::pdf::Trim::SIX_NINE,"letter"=>render::pdf::Trim::LETTER,"large"=>render::pdf::Trim{width:864,height:1008},_=>return Err("unknown trim".into())};
+            let mut entries=vec![];let mut seen=std::collections::HashSet::new();
+            for path in pack_files(dir)?{let p=load_nonogram(&path)?;if !seen.insert(p.canonical.clone()){return Err("duplicate premium Nonogram".into());}entries.push(p);}
+            entries.sort_by_key(|e|(e.quality.tier as u8,e.quality.score,e.canonical.clone()));
+            let mut pages=vec![render::pdf::title_page(trim,title,"Fill the runs and reveal the hidden pictures.")?,render::nonogram::instructions(trim)];
+            for(i,p)in entries.iter().enumerate(){pages.push(render::nonogram::page(&p.puzzle.clues,&p.proof,false,trim,i+1,p.quality.tier.name(),&p.art.theme)?);}
+            pages.push(render::pdf::title_page(trim,"Solutions","The hidden pictures and completed grids.")?);
+            for(i,p)in entries.iter().enumerate(){pages.push(render::nonogram::page(&p.puzzle.clues,&p.proof,true,trim,i+1,p.quality.tier.name(),&p.art.theme)?);}
+            write_bytes(Path::new(out),&render::pdf::document(trim,&pages)?)?;
         }
         ["generate",genre,seed,count,workers,dir]=>{
             let entries=generate::batch(genre,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?,usize::try_from(number(workers)?).map_err(|_|"workers overflow")?)?;
@@ -173,7 +219,7 @@ fn run(a:&[String])->Result<(),String>{
             let m=rules::parse(&fs::read_to_string(path).map_err(|e|e.to_string())?)?;
             println!("{}",json(&solver::count(&m,&vec![0;m.cells],2)?)?);
         }
-        _=>return Err("usage: puzzlefoundry qualify number|picture SEED COUNT WORKERS NEW_DIR | generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | prove-cdcl FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | reserve-purchase ROOT ID RECORDS_DIR | feed-custom ROOT CUSTOMER YYYY-MM-DD FILE | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
+        _=>return Err("usage: puzzlefoundry nonogram-premium THEME HEIGHT WIDTH TIER SEED COUNT BUDGET NEW_DIR | verify-nonogram FILE | nonogram-guide FILE NEW_MD | pack-nonogram DIR NEW_ZIP | book-nonogram DIR TITLE TRIM NEW_PDF | qualify number|picture SEED COUNT WORKERS NEW_DIR | generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | prove-cdcl FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | reserve-purchase ROOT ID RECORDS_DIR | feed-custom ROOT CUSTOMER YYYY-MM-DD FILE | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
     }Ok(())
 }
 fn main(){if let Err(e)=run(&std::env::args().skip(1).collect::<Vec<_>>()){eprintln!("{e}");std::process::exit(2);}}

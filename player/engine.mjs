@@ -34,7 +34,8 @@ export function normalize(raw){
     board={kind:"number",width:9,height:9,order:9,givens:p.givens.slice(),title:"Number placement"};
   }else if(p.genre==="picture_grid"){
     const rows=p.clues?.rows,cols=p.clues?.cols;
-    if(!Array.isArray(rows)||!Array.isArray(cols)||!integer(rows.length,1,12)||!integer(cols.length,1,12))fail("Invalid picture dimensions.");
+    const limit=raw.schema==="puzzlefoundry-nonogram-premium-v1"?50:12;
+    if(!Array.isArray(rows)||!Array.isArray(cols)||!integer(rows.length,1,limit)||!integer(cols.length,1,limit))fail("Invalid picture dimensions.");
     for(const [lines,n] of [[rows,cols.length],[cols,rows.length]])for(const a of lines){
       if(!Array.isArray(a)||!a.every(x=>integer(x,1,n))||a.reduce((s,x)=>s+x,0)+Math.max(0,a.length-1)>n)fail("Invalid picture clues.");
     }

@@ -88,3 +88,6 @@ Full catalogue qualification: `python3 scripts/qualify_catalogue.py target/relea
 A static catalogue is available in `site/` (serve repository root, then open /site/). Checkout is disabled by default; merchant-provided hosted links are optional. See [storefront setup](site/README.md) and [daily delivery](docs/DELIVERY.md). No live payment or fulfillment integration is configured.
 
 Larger clue-only configurations: `kakuro-7` (connected 7x7 staircase) and `star-battle-8` (8x8, one star per region/row/column). Both require checked uniqueness without answer givens. The latter initially uses singleton regions and is not a two-star competition format. The extended catalogue gate now covers 27 configurations.
+
+## Premium Nonograms
+See [Premium Nonograms](docs/NONOGRAM.md) for scalable procedural picture generation, checked deduction proofs and themed printable editions.
