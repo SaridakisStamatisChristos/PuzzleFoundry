@@ -138,7 +138,15 @@ function render(){
         if(r===0||reg[i]!==reg[i-p.width])b.classList.add("block-top");
         if(c===p.width-1)b.classList.add("block-right");if(r===p.height-1)b.classList.add("block-bottom");
       }
-      if(p.kind==="number"){if(c%3===0)b.classList.add("block-left");if(r%3===0)b.classList.add("block-top");}
+      if(p.kind==="number"||layout?.type==="killer"){if(c%3===0)b.classList.add("block-left");if(r%3===0)b.classList.add("block-top");}
+      if(layout?.type==="killer"){
+        const m=layout.membership;b.classList.add("killer-cell");
+        if(c===0||m[i]!==m[i-1])b.classList.add("cage-left");
+        if(c===8||m[i]!==m[i+1])b.classList.add("cage-right");
+        if(r===0||m[i]!==m[i-9])b.classList.add("cage-top");
+        if(r===8||m[i]!==m[i+9])b.classList.add("cage-bottom");
+        if(layout.labels[i]!==undefined)b.dataset.sum=layout.labels[i];
+      }
       if(p.kind==="picture"){if(c%5===0)b.classList.add("block-left");if(r%5===0)b.classList.add("block-top");}
       if(p.givens[i])b.classList.add("given");
       b.addEventListener("click",()=>{choose(i);if(p.kind==="picture"||layout?.type==="star")edit(i,(values[i]+1)%3);});

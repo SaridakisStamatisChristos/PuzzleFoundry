@@ -99,3 +99,7 @@ See [Premium Sudoku](docs/SUDOKU.md).
 ## Premium Nonograms
 
 See [Premium Nonograms](docs/NONOGRAM.md).
+
+## Premium Killer Sudoku
+
+See [Killer Sudoku](docs/KILLER.md). Medium and hard qualification pending.

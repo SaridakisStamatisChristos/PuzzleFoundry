@@ -10,6 +10,7 @@ wrong[0]=0;
 assert.ok(!check(p,wrong),"incomplete board accepted");
 
 import {layoutFor,deriveAux} from "../player/layouts.mjs";
+if(p.title==="killer-premium")assert.ok(layoutFor(p),"Killer native layout recognition failed");
 if(["loop-3","knight-path","king-path","kakuro-4","star-battle-5","kakuro-7","star-battle-8","ships-4","bridges-8"].includes(p.title))assert.ok(layoutFor(p),"native layout recognition failed");
 
 if(["ships-4","bridges-8"].includes(p.title)){
