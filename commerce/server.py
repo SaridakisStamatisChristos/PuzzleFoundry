@@ -50,12 +50,13 @@ def handler(ledger,stripe,secret,products):
 if __name__=="__main__":
     p=argparse.ArgumentParser()
     p.add_argument("--root",type=Path,required=True)
+    p.add_argument("--delivery-root",type=Path,help="shared Rust daily delivery/reservation ledger")
     sub=p.add_subparsers(dest="command",required=True)
     serve=sub.add_parser("serve");serve.add_argument("--products",type=Path,required=True);serve.add_argument("--port",type=int,default=8091)
     worker=sub.add_parser("work");worker.add_argument("executable",type=Path)
     token=sub.add_parser("token");token.add_argument("session");token.add_argument("--ttl",type=int,default=86400)
     revoke=sub.add_parser("revoke");revoke.add_argument("session")
-    a=p.parse_args();ledger=Ledger(a.root)
+    a=p.parse_args();ledger=Ledger(a.root,a.delivery_root)
     if a.command=="serve":
         stripe=Stripe(os.environ.get("STRIPE_TEST_KEY",""))
         secret=os.environ.get("STRIPE_WEBHOOK_SECRET","")

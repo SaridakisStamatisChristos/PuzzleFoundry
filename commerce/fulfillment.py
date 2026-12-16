@@ -73,14 +73,18 @@ class Stripe:
         return self.get("checkout/sessions/"+sid),self.get("checkout/sessions/"+sid+"/line_items?limit=2")
 
 class Ledger:
-    def __init__(self,root):
+    def __init__(self,root,delivery_root=None):
         self.root=Path(root).resolve()
         self.root.mkdir(mode=0o700,parents=True,exist_ok=True)
         self.artifacts=self.root/"orders"
         self.artifacts.mkdir(mode=0o700,exist_ok=True)
         self.db=self.root/"orders.sqlite3"
+        self.delivery_root=Path(delivery_root if delivery_root is not None else self.root/"delivery-ledger").resolve()
+        if self.delivery_root==self.root or self.delivery_root==self.artifacts or self.root.is_relative_to(self.delivery_root): raise Rejected("invalid shared delivery root")
+        self.delivery_root.mkdir(mode=0o700,parents=True,exist_ok=True)
         with self.connect() as c:
             c.executescript("""
+            CREATE TABLE IF NOT EXISTS configuration(name TEXT PRIMARY KEY,value TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS orders(
               sid TEXT PRIMARY KEY, price TEXT NOT NULL, preset TEXT NOT NULL,
               count INTEGER NOT NULL, amount INTEGER NOT NULL,currency TEXT NOT NULL,
@@ -94,6 +98,12 @@ class Ledger:
               digest TEXT PRIMARY KEY, sid TEXT NOT NULL REFERENCES orders(sid), expires INTEGER NOT NULL
             );
             """)
+            c.execute("BEGIN IMMEDIATE")
+            bound=c.execute("SELECT value FROM configuration WHERE name='delivery_root'").fetchone()
+            if bound is None:
+                if c.execute("SELECT 1 FROM keys LIMIT 1").fetchone(): raise Rejected("legacy fulfilled orders require audited migration to shared ledger")
+                c.execute("INSERT INTO configuration VALUES('delivery_root',?)",(str(self.delivery_root),))
+            elif bound["value"]!=str(self.delivery_root): raise Rejected("delivery root differs from bound ledger")
     @contextlib.contextmanager
     def connect(self):
         c=sqlite3.connect(self.db,timeout=30)
@@ -131,7 +141,7 @@ class Ledger:
         with self.connect() as c:
             row=c.execute("SELECT * FROM orders WHERE status='pending' ORDER BY sid LIMIT 1").fetchone()
             return dict(row) if row else None
-    def publish(self,sid,archive,keys):
+    def _publish(self,sid,archive,keys):
         # Serialize the commit boundary across workers; deterministic files can
         # be regenerated if a process crashes before the database commit.
         data=Path(archive).read_bytes()
@@ -181,26 +191,52 @@ def work(ledger,exe):
     if row is None: return "idle"
     sid=row["sid"];preset=row["preset"];count=row["count"]
     base=preset in {"number","picture"}
-    for attempt in range(32):
-        seed=int.from_bytes(hashlib.sha256(f"commerce-v1:{sid}:{attempt}".encode()).digest()[:8],"big")
-        with tempfile.TemporaryDirectory(dir=ledger.root) as tmp:
-            tmp=Path(tmp);folder=tmp/"pack";archive=tmp/"pack.zip"
-            def run(*args):
-                subprocess.run([str(exe),*map(str,args)],check=True,timeout=300,stdout=subprocess.DEVNULL)
-            run("generate" if base else "generate-variant-batch",preset,seed,count,*([2] if base else []),folder)
-            keys=[]
-            for record in sorted(folder.glob("*.json")):
-                obj=json.loads(record.read_text(encoding="utf-8"))
+    rid=hashlib.sha256(sid.encode()).hexdigest()
+    reservation=ledger.delivery_root/("purchase--"+rid)
+    def run(*args,check=True):
+        return subprocess.run([str(exe),*map(str,args)],check=check,timeout=300,capture_output=True,text=True)
+    def validate_pack(archive,records):
+        keys=[]
+        with zipfile.ZipFile(archive) as z:
+            expected={f"{i:05}{suffix}" for i in range(1,count+1) for suffix in (".json",".svg","-solution.svg",".pdf","-solution.pdf")}
+            if set(z.namelist())!=expected or len(z.namelist())!=len(expected) or z.testzip() is not None: raise Rejected("invalid order archive")
+            records.mkdir()
+            for i in range(1,count+1):
+                path=records/f"{i:05}.json";path.write_bytes(z.read(path.name))
+                run("check-published" if base else "verify-custom",path)
+                obj=json.loads(path.read_text(encoding="utf-8"))
+                p=obj["puzzle"]
+                actual=({"number_placement":"number","picture_grid":"picture"}.get(p.get("genre")) if base else p.get("name"))
+                if actual!=preset: raise Rejected("reserved preset mismatch")
                 keys.append(obj["canonical"])
-                run("verify" if base else "verify-custom",record)
-            run("pack" if base else "pack-custom",folder,archive)
-            with zipfile.ZipFile(archive) as z:
-                if len(z.namelist())!=5*count or z.testzip() is not None: raise Rejected("invalid order archive")
-                for i in range(1,count+1):
-                    path=tmp/f"{i:05}.json";path.write_bytes(z.read(path.name))
-                    run("check-published" if base else "verify-custom",path)
-            if ledger.publish(sid,archive,keys): return "ready"
+        if len(set(keys))!=count: raise Rejected("duplicate pack")
+        return keys
+    for attempt in range(32):
+        with tempfile.TemporaryDirectory(dir=ledger.root) as tmp:
+            tmp=Path(tmp);archive=tmp/"pack.zip"
+            if not reservation.exists():
+                seed=int.from_bytes(hashlib.sha256(f"commerce-v1:{sid}:{attempt}".encode()).digest()[:8],"big")
+                folder=tmp/"candidates"
+                run("generate" if base else "generate-variant-batch",preset,seed,count,*([2] if base else []),folder)
+                run("pack" if base else "pack-custom",folder,archive)
+                records=tmp/"published"
+                validate_pack(archive,records)
+                result=run("reserve-purchase",ledger.delivery_root,rid,records,check=False)
+                if result.returncode:
+                    if "puzzle already delivered to a customer" in result.stderr: continue
+                    raise Rejected("reservation failed: "+result.stderr.strip())
+                archive.unlink()
+            # The committed reservation is authoritative, even if a different
+            # worker won the race or the database transaction previously failed.
+            run("reserve-purchase",ledger.delivery_root,rid,reservation/"records")
+            manifest=json.loads((reservation/"reservation.json").read_text(encoding="utf-8"))
+            if manifest["id"]!=rid or len(manifest["keys"])!=count: raise Rejected("reservation mismatch")
+            run("pack" if base else "pack-custom",reservation/"records",archive)
+            keys=validate_pack(archive,tmp/"replayed")
+            if set(keys)!=set(manifest["keys"]): raise Rejected("reservation/archive mismatch")
+            if ledger._publish(sid,archive,keys): return "ready"
             with ledger.connect() as c:
                 status=c.execute("SELECT status FROM orders WHERE sid=?",(sid,)).fetchone()["status"]
             if status!="pending": return status
+            raise Rejected("database keys conflict with committed reservation")
     raise Rejected("order uniqueness retry budget exhausted")

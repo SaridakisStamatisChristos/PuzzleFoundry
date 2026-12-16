@@ -30,14 +30,19 @@ class Tests(unittest.TestCase):
             for _ in range(2): self.assertEqual(ledger.ingest(event(),stripe,P),"accepted")
             with ledger.connect() as c: self.assertEqual(c.execute("SELECT COUNT(*) FROM orders").fetchone()[0],1)
             path=Path(d)/"fixture.zip";path.write_bytes(b"fixture")
-            self.assertTrue(ledger.publish(SID,path,["key1"]))
-            self.assertFalse(ledger.publish(SID,path,["key1"]))
+            self.assertTrue(ledger._publish(SID,path,["key1"]))
+            self.assertFalse(ledger._publish(SID,path,["key1"]))
             tok=ledger.issue_token(SID);self.assertEqual(ledger.download(tok),b"fixture")
             with self.assertRaises(Rejected): ledger.download("x"*43)
             ledger.artifact(SID).write_bytes(b"tamper")
             with self.assertRaises(Rejected): ledger.download(tok)
             ledger.revoke(SID)
             with self.assertRaises(Rejected): ledger.download(tok)
+    def test_bound_delivery_root(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/"commerce";delivery=Path(d)/"shared"
+            Ledger(root,delivery);Ledger(root,delivery)
+            with self.assertRaises(Rejected): Ledger(root,Path(d)/"different")
     def test_reject_live_and_unknown_cart(self):
         with self.assertRaises(Rejected): Stripe("sk_live_fixture")
         with tempfile.TemporaryDirectory() as d:

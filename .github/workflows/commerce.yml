@@ -5,6 +5,8 @@ on:
     branches: [feature/foundry-core]
     paths:
       - 'commerce/**'
+      - 'crates/feed/**'
+      - 'crates/cli/**'
       - '.github/workflows/commerce.yml'
 permissions:
   contents: read

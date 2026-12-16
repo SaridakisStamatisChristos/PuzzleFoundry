@@ -105,6 +105,9 @@ fn run(a:&[String])->Result<(),String>{
             }
             write_bytes(Path::new(out),&render::archive::zip(&entries)?)?;
         }
+        ["reserve-purchase",root,id,records]=>{
+            println!("{}",feed::reserve_purchase(Path::new(root),id,Path::new(records))?.display());
+        }
         ["feed-custom",root,customer,date,path]=>{
             let e=load_custom(Path::new(path))?;
             println!("{}",feed::deliver_custom(Path::new(root),customer,date,&e)?.display());
@@ -170,7 +173,7 @@ fn run(a:&[String])->Result<(),String>{
             let m=rules::parse(&fs::read_to_string(path).map_err(|e|e.to_string())?)?;
             println!("{}",json(&solver::count(&m,&vec![0;m.cells],2)?)?);
         }
-        _=>return Err("usage: puzzlefoundry qualify number|picture SEED COUNT WORKERS NEW_DIR | generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | prove-cdcl FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | feed-custom ROOT CUSTOMER YYYY-MM-DD FILE | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
+        _=>return Err("usage: puzzlefoundry qualify number|picture SEED COUNT WORKERS NEW_DIR | generate number|picture SEED COUNT WORKERS NEW_DIR | verify FILE | prove FILE NEW_PROOF | prove-cdcl FILE NEW_PROOF | check-proof FILE PROOF | check-published FILE | grade FILE | render FILE NEW_SVG | pdf FILE NEW_PDF | book DIR TITLE 6x9|letter NEW_PDF | pack DIR NEW_ZIP | reserve-purchase ROOT ID RECORDS_DIR | feed-custom ROOT CUSTOMER YYYY-MM-DD FILE | feed ROOT CUSTOMER YYYY-MM-DD FILE | generate-variant NAME SEED NEW_JSON | generate-custom RULES WIDTH HEIGHT SEED MIN_CLUES NEW_JSON | generate-variant-batch NAME SEED COUNT NEW_DIR | render-custom FILE NEW_SVG | pdf-custom FILE NEW_PDF | pack-custom DIR NEW_ZIP | book-custom DIR TITLE TRIM NEW_PDF | verify-custom FILE | solve-rules FILE".into()),
     }Ok(())
 }
 fn main(){if let Err(e)=run(&std::env::args().skip(1).collect::<Vec<_>>()){eprintln!("{e}");std::process::exit(2);}}

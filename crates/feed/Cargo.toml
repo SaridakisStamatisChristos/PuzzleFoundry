@@ -8,3 +8,5 @@ render.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 grade.workspace = true
+genres.workspace = true
+solver.workspace = true

@@ -16,30 +16,108 @@ fn date_ok(s:&str)->bool{
 }
 fn err(e:impl std::fmt::Display)->String{e.to_string()}
 fn put(p:&Path,b:&[u8])->Result<(),String>{let mut f=fs::OpenOptions::new().create_new(true).write(true).open(p).map_err(err)?;f.write_all(b).map_err(err)?;f.sync_all().map_err(err)}
-/// Compare current canonical keys across legacy base and custom records.
-/// Reject unexpected ledger entries rather than silently losing deduplication.
-fn check_ledger(root:&Path,key:&str)->Result<(),String>{
+// Reservations and daily deliveries share one directory lock and key space.
+// Reservation records are retained even after refunds or failed fulfillment.
+#[derive(Serialize,Deserialize)]
+struct Reservation{schema:String,id:String,keys:Vec<String>}
+fn purchase_id(s:&str)->bool{s.len()==64&&s.bytes().all(|c|c.is_ascii_digit()||matches!(c,b'a'..=b'f'))}
+fn read_record(path:&Path)->Result<serde_json::Value,String>{
+    let meta=fs::symlink_metadata(path).map_err(err)?;
+    if !meta.file_type().is_file()||meta.len()>16*1024*1024{return Err("invalid ledger record".into());}
+    serde_json::from_slice(&fs::read(path).map_err(err)?).map_err(err)
+}
+fn record_key(raw:&serde_json::Value,verify:bool)->Result<(String,String),String>{
+    let stored=raw.get("canonical").and_then(|v|v.as_str()).ok_or("missing canonical key")?.to_owned();
+    if raw.get("puzzle").and_then(|p|p.get("genre")).is_some(){
+        let p:genres::Puzzle=serde_json::from_value(raw["puzzle"].clone()).map_err(err)?;
+        let current=p.canonical()?;
+        if stored!=current&&(!verify&&stored!=p.legacy_canonical()?||verify){return Err("historical canonical mismatch".into());}
+        if verify{
+            let proof:solver::sat::UniqueProof=serde_json::from_value(raw["proof"].clone()).map_err(err)?;
+            let cert=p.certify()?;
+            if cert.count!=1||cert.solution!=proof.solution{return Err("purchase witness mismatch".into());}
+            p.verify_proof(&proof)?;
+            let g=grade::grade(&p)?;
+            if !g.solved||g.trace.is_empty()||serde_json::to_value(g).map_err(err)?!=raw["grade"]{return Err("purchase grade mismatch".into());}
+        }
+        Ok((stored,current))
+    }else{
+        let prior:generate::custom::CustomEntry=serde_json::from_value(raw.clone()).map_err(err)?;
+        let current=prior.puzzle.key()?;
+        if current!=stored{return Err("custom canonical mismatch".into());}
+        if verify{generate::custom::verify_entry(&prior)?;}
+        Ok((stored,current))
+    }
+}
+fn ledger_keys(root:&Path)->Result<std::collections::HashSet<String>,String>{
+    let mut keys=std::collections::HashSet::new();
     for path in fs::read_dir(root).map_err(err)?{
         let path=path.map_err(err)?.path();
-        if path.file_name().and_then(|s|s.to_str()).is_some_and(|s|s.starts_with('.')){continue;}
+        let name=path.file_name().and_then(|s|s.to_str()).ok_or("invalid ledger path")?;
+        if name.starts_with('.') {continue;}
         if !fs::symlink_metadata(&path).map_err(err)?.file_type().is_dir(){return Err("unexpected feed root entry".into());}
-        let manifest:Manifest=serde_json::from_slice(&fs::read(path.join("manifest.json")).map_err(err)?).map_err(err)?;
-        let raw:serde_json::Value=serde_json::from_slice(&fs::read(path.join("puzzle.json")).map_err(err)?).map_err(err)?;
-        let prior_key=if raw.get("puzzle").and_then(|p|p.get("genre")).is_some(){
-            let prior:Entry=serde_json::from_value(raw).map_err(err)?;
-            if manifest.keys!=vec![prior.canonical.clone()]{return Err("manifest key mismatch".into());}
-            let current=prior.puzzle.canonical()?;
-            if prior.canonical!=current&&prior.canonical!=prior.puzzle.legacy_canonical()?{return Err("historical canonical mismatch".into());}
-            current
+        if let Some(id)=name.strip_prefix("purchase--").filter(|s|purchase_id(s)){
+            let m:Reservation=serde_json::from_value(read_record(&path.join("reservation.json"))?).map_err(err)?;
+            if m.schema!="puzzlefoundry-purchase-reservation-v1"||m.id!=id||m.keys.is_empty()||m.keys.len()>100{return Err("invalid reservation manifest".into());}
+            let records=path.join("records");
+            if !fs::symlink_metadata(&records).map_err(err)?.file_type().is_dir(){return Err("invalid reservation records directory".into());}
+            for (i,key) in m.keys.iter().enumerate(){
+                let raw=read_record(&records.join(format!("{:05}.json",i+1)))?;
+                let (stored,current)=record_key(&raw,false)?;
+                if &stored!=key||!keys.insert(current){return Err("reservation key mismatch or duplicate ledger key".into());}
+            }
         }else{
-            let prior:generate::custom::CustomEntry=serde_json::from_value(raw).map_err(err)?;
-            let current=prior.puzzle.key()?;
-            if current!=prior.canonical||manifest.keys!=vec![current.clone()]{return Err("custom manifest key mismatch".into());}
-            current
-        };
-        if prior_key==key{return Err("puzzle already delivered to a customer".into());}
+            let manifest:Manifest=serde_json::from_value(read_record(&path.join("manifest.json"))?).map_err(err)?;
+            if name!=format!("{}--{}",manifest.customer,manifest.date)||!safe(&manifest.customer)||!date_ok(&manifest.date){return Err("invalid delivery manifest".into());}
+            let raw=read_record(&path.join("puzzle.json"))?;
+            let(stored,current)=record_key(&raw,false)?;
+            if manifest.keys!=vec![stored]||!keys.insert(current){return Err("manifest key mismatch or duplicate ledger key".into());}
+        }
     }
-    Ok(())
+    Ok(keys)
+}
+fn check_ledger(root:&Path,key:&str)->Result<(),String>{
+    if ledger_keys(root)?.contains(key){return Err("puzzle already delivered to a customer".into());}Ok(())
+}
+/// Atomically reserve a batch of independently verified published records.
+/// Repeated calls return the original reservation only after checking its
+/// manifest and replaying the proofs, regardless of the retry's candidates.
+pub fn reserve_purchase(root:&Path,id:&str,source:&Path)->Result<PathBuf,String>{
+    if !purchase_id(id){return Err("invalid purchase identifier".into());}
+    fs::create_dir_all(root).map_err(err)?;
+    let lock=root.join(".lock");fs::create_dir(&lock).map_err(|e|format!("feed locked: {e}"))?;let _lock=Lock(lock);
+    let known=ledger_keys(root)?;
+    let final_path=root.join(format!("purchase--{id}"));
+    if final_path.exists(){
+        let m:Reservation=serde_json::from_value(read_record(&final_path.join("reservation.json"))?).map_err(err)?;
+        for (i,key) in m.keys.iter().enumerate(){
+            let raw=read_record(&final_path.join("records").join(format!("{:05}.json",i+1)))?;
+            if &record_key(&raw,true)?.1!=key{return Err("reservation replay mismatch".into());}
+        }
+        return Ok(final_path);
+    }
+    let mut files=vec![];
+    for p in fs::read_dir(source).map_err(err)?{
+        let p=p.map_err(err)?;
+        if p.path().extension().is_some_and(|x|x=="json"){files.push(p.path());}
+    }
+    files.sort();
+    if files.is_empty()||files.len()>100{return Err("purchase requires 1..100 records".into());}
+    let mut keys=vec![];let mut records=vec![];let mut seen=std::collections::HashSet::new();
+    for file in files{
+        let raw=read_record(&file)?;let(_,key)=record_key(&raw,true)?;
+        if known.contains(&key)||!seen.insert(key.clone()){return Err("puzzle already delivered to a customer".into());}
+        keys.push(key);records.push(raw);
+    }
+    let stage=root.join(".staging");fs::create_dir(&stage).map_err(err)?;
+    let result=(||{
+        fs::create_dir(stage.join("records")).map_err(err)?;
+        for(i,raw)in records.iter().enumerate(){put(&stage.join("records").join(format!("{:05}.json",i+1)),&serde_json::to_vec_pretty(raw).map_err(err)?)?;}
+        put(&stage.join("reservation.json"),&serde_json::to_vec_pretty(&Reservation{schema:"puzzlefoundry-purchase-reservation-v1".into(),id:id.into(),keys}).map_err(err)?)?;
+        fs::rename(&stage,&final_path).map_err(err)?;Ok(final_path.clone())
+    })();
+    if result.is_err(){let _=fs::remove_dir_all(&stage);}
+    result
 }
 pub fn deliver_custom(root:&Path,customer:&str,date:&str,entry:&generate::custom::CustomEntry)->Result<PathBuf,String>{
     if !safe(customer)||!date_ok(date){return Err("invalid customer/date".into());}
