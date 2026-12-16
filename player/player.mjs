@@ -100,7 +100,7 @@ function render(){
     for(let c=0;c<n;c++){const clue=element("span",layout.clues[2*c+1]);clue.className="colclue";board.append(clue);}
     for(let r=0;r<n;r++){
       const clue=element("span",layout.clues[2*r]);clue.className="rowclue";board.append(clue);
-      for(let c=0;c<4;c++){
+      for(let c=0;c<n;c++){
         const i=r*n+c,b=element("button");b.type="button";b.className="cell";b.dataset.cell=i;
         if(p.givens[i])b.classList.add("given");
         b.addEventListener("click",()=>{choose(i);edit(i,(values[i]+1)%3);});

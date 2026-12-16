@@ -41,6 +41,8 @@ try{
     await page.screenshot({path:path.join(out,name+"-puzzle.png"),fullPage:true});
     const visible=await page.locator("#board [data-cell]").count();
     assert.equal(visible,["kakuro","cross-sums"].includes(name)?raw.spec.white.length:solution.length);
+    const indices=await page.locator("#board [data-cell]").evaluateAll(nodes=>nodes.map(n=>Number(n.dataset.cell)).sort((a,b)=>a-b));
+    assert.deepEqual(indices,["kakuro","cross-sums"].includes(name)?raw.spec.white:Array.from({length:solution.length},(_,i)=>i));
     for(let i=0;i<solution.length;i++){
       if(p.givens[i])continue;
       const button=page.locator('#board [data-cell="'+i+'"]');
