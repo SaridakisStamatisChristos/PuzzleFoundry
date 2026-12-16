@@ -258,7 +258,7 @@ pub fn deliver_premium(root:&Path,customer:&str,date:&str,source:&Path)->Result<
         files.push((format!("puzzle{suffix}.pdf"),render::pdf::document(trim,&[page])?));
     }
     fs::create_dir_all(root).map_err(err)?;
-    let lock=root.join(".lock");fs::create_dir(&lock).map_err(err)?;let _lock=Lock(lock);
+    let lock=root.join(".lock");fs::create_dir(&lock).map_err(|e|format!("feed locked: {e}"))?;let _lock=Lock(lock);
     let final_path=root.join(format!("{customer}--{date}"));
     if final_path.exists(){return Err("delivery already exists".into());}
     check_ledger(root,&key)?;

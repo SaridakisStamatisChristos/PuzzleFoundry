@@ -270,7 +270,7 @@ def work(ledger,exe,inventory=None):
             if not reservation.exists():
                 seed=int.from_bytes(hashlib.sha256(f"commerce-v1:{sid}:{attempt}".encode()).digest()[:8],"big")
                 folder=tmp/"candidates"
-                if premium and inventory is not None and inventory.stage(preset,count,folder,attempt): pass
+                if premium and inventory is not None and attempt<16 and inventory.stage(preset,count,folder,attempt,ledger.delivery_root): pass
                 elif premium: run(*premium_commands(preset,seed,count,folder)[0])
                 else: run("generate" if base else "generate-variant-batch",preset,seed,count,*([2] if base else []),folder)
                 run(pack,folder,archive)

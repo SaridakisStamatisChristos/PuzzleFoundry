@@ -50,7 +50,7 @@ def validate_existing(exe, folder, customer, date, preset):
         if not (folder/name).is_file() or (folder/name).stat().st_size==0:
             raise ValueError("existing delivery has missing output")
 
-def schedule(exe,root,config,date):
+def schedule(exe,root,config,date,inventory=None):
     customers=plan(config)
     root.mkdir(parents=True,exist_ok=True)
     for c in customers:
@@ -68,7 +68,7 @@ def schedule(exe,root,config,date):
                 tmp=Path(tmp)
                 if preset in PREMIUM:
                     args,kind=premium_commands(preset,seed,1,tmp/"candidate")
-                    require(run(exe,*args))
+                    if inventory is None or offset>=32 or not inventory.stage(preset,1,tmp/"candidate",offset,root):require(run(exe,*args))
                     source=tmp/"candidate"/"00001.json"
                 elif preset in BASE:
                     require(run(exe,"generate",preset,seed,1,1,tmp/"candidate"))
@@ -82,6 +82,10 @@ def schedule(exe,root,config,date):
                     delivered=True
                     print(f"DELIVERED {customer} {date}",flush=True)
                     break
+                if "feed locked" in result.stderr:
+                    import time
+                    time.sleep(.2)
+                    continue
                 if "puzzle already delivered to a customer" not in result.stderr:
                     require(result)
         if not delivered:
@@ -93,7 +97,9 @@ if __name__=="__main__":
     ap.add_argument("root",type=Path)
     ap.add_argument("config",type=Path)
     ap.add_argument("--date",default=dt.datetime.now(dt.timezone.utc).date().isoformat())
+    ap.add_argument("--inventory",type=Path)
     a=ap.parse_args()
     if dt.date.fromisoformat(a.date).isoformat()!=a.date:
         ap.error("date must be YYYY-MM-DD")
-    schedule(a.executable.resolve(),a.root.resolve(),a.config,a.date)
+    from commerce.inventory import Inventory
+    schedule(a.executable.resolve(),a.root.resolve(),a.config,a.date,Inventory(a.inventory,a.executable) if a.inventory else None)
