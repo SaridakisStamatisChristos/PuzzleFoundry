@@ -19,6 +19,15 @@ import zipfile
 SESSION = re.compile(r"cs_(?:test|live)_[A-Za-z0-9_]{1,200}\Z")
 PRICE = re.compile(r"price_[A-Za-z0-9_]{1,200}\Z")
 PRESETS = {"number","picture","diagonal","thermometer","killer","jigsaw","arrow","cage-arithmetic","cross-sum","star-placement","diagonal-9","thermometer-9","killer-9","arrow-9","jigsaw-9","cage-arithmetic-6","cross-sum-6","star-placement-8","loop-3","knight-path","king-path","ships-4","bridges-8","kakuro-4","star-battle-5","kakuro-7","star-battle-8"}
+PHYSICAL = {"kakuro","cross-sums","arithmetic","star-battle","battleships","bridges","slitherlink","knight-path","king-path"}
+PREMIUM = {"premium-sudoku","premium-nonogram","premium-killer"} | {"premium-"+f for f in PHYSICAL}
+PRESETS |= PREMIUM
+def premium_commands(preset,seed,count,folder):
+    if preset=="premium-sudoku": return ("sudoku-premium","medium",seed,count,100000,folder),"sudoku"
+    if preset=="premium-nonogram": return ("nonogram-premium","cat",10,10,"any",seed,count,100000,folder),"nonogram"
+    if preset=="premium-killer": return ("killer-premium","easy",seed,count,100000,folder),"killer"
+    if preset in PREMIUM: return ("physical-premium",preset[8:],seed,count,100000,folder),"physical"
+    raise Rejected("unknown premium preset")
 EVENTS = {"checkout.session.completed","checkout.session.async_payment_succeeded"}
 class Rejected(ValueError): pass
 
@@ -226,22 +235,32 @@ def work(ledger,exe):
     if row is None: return "idle"
     sid=row["sid"];preset=row["preset"];count=row["count"]
     base=preset in {"number","picture"}
+    premium=preset in PREMIUM
+    kind=premium_commands(preset,0,count,"unused")[1] if premium else None
+    pack="pack-"+kind if premium else ("pack" if base else "pack-custom")
+    verify="verify-"+kind if premium else ("check-published" if base else "verify-custom")
     rid=hashlib.sha256(sid.encode()).hexdigest()
     reservation=ledger.delivery_root/("purchase--"+rid)
     def run(*args,check=True):
-        return subprocess.run([str(exe),*map(str,args)],check=check,timeout=300,capture_output=True,text=True)
+        return subprocess.run([str(exe),*map(str,args)],check=check,timeout=1800,capture_output=True,text=True)
     def validate_pack(archive,records):
         keys=[]
         with zipfile.ZipFile(archive) as z:
             expected={f"{i:05}{suffix}" for i in range(1,count+1) for suffix in (".json",".svg","-solution.svg",".pdf","-solution.pdf")}
+            if premium: expected |= {f"{i:05}-guide.md" for i in range(1,count+1)}
             if set(z.namelist())!=expected or len(z.namelist())!=len(expected) or z.testzip() is not None: raise Rejected("invalid order archive")
             records.mkdir()
             for i in range(1,count+1):
                 path=records/f"{i:05}.json";path.write_bytes(z.read(path.name))
-                run("check-published" if base else "verify-custom",path)
+                run(verify,path)
                 obj=json.loads(path.read_text(encoding="utf-8"))
                 p=obj["puzzle"]
                 actual=({"number_placement":"number","picture_grid":"picture"}.get(p.get("genre")) if base else p.get("name"))
+                if premium:
+                    actual="premium-"+kind
+                    if kind=="physical":
+                        spec=obj["spec"]
+                        actual="premium-"+spec["family"]
                 if actual!=preset: raise Rejected("reserved preset mismatch")
                 keys.append(obj["canonical"])
         if len(set(keys))!=count: raise Rejected("duplicate pack")
@@ -252,8 +271,9 @@ def work(ledger,exe):
             if not reservation.exists():
                 seed=int.from_bytes(hashlib.sha256(f"commerce-v1:{sid}:{attempt}".encode()).digest()[:8],"big")
                 folder=tmp/"candidates"
-                run("generate" if base else "generate-variant-batch",preset,seed,count,*([2] if base else []),folder)
-                run("pack" if base else "pack-custom",folder,archive)
+                if premium: run(*premium_commands(preset,seed,count,folder)[0])
+                else: run("generate" if base else "generate-variant-batch",preset,seed,count,*([2] if base else []),folder)
+                run(pack,folder,archive)
                 records=tmp/"published"
                 validate_pack(archive,records)
                 result=run("reserve-purchase",ledger.delivery_root,rid,records,check=False)
@@ -266,7 +286,7 @@ def work(ledger,exe):
             run("reserve-purchase",ledger.delivery_root,rid,reservation/"records")
             manifest=json.loads((reservation/"reservation.json").read_text(encoding="utf-8"))
             if manifest["id"]!=rid or len(manifest["keys"])!=count: raise Rejected("reservation mismatch")
-            run("pack" if base else "pack-custom",reservation/"records",archive)
+            run(pack,reservation/"records",archive)
             keys=validate_pack(archive,tmp/"replayed")
             if set(keys)!=set(manifest["keys"]): raise Rejected("reservation/archive mismatch")
             if ledger._publish(sid,archive,keys): return "ready"
