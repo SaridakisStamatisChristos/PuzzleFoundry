@@ -38,3 +38,5 @@ mod graph;
 mod formats;
 
 pub mod premium;
+
+pub mod nonogram;

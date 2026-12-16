@@ -2,6 +2,7 @@
 use rules::{Model,Rule};
 use serde::{Serialize,Deserialize};
 pub mod picture;
+pub mod nonogram;
 pub mod cover;
 pub mod sat;
 #[derive(Clone,Debug,Serialize,Deserialize)]

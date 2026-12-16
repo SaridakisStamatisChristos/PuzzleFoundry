@@ -114,3 +114,5 @@ pub mod custom;
 pub mod premium;
 
 pub mod sudoku;
+
+pub mod nonogram;
