@@ -8,6 +8,9 @@ import subprocess
 import tempfile
 from pathlib import Path
 from qualify_catalogue import BASE, CUSTOM
+import sys
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
+from commerce.fulfillment import PREMIUM,premium_commands
 ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 
 def run(exe, *args):
@@ -24,7 +27,7 @@ def plan(path):
         raise ValueError("configuration must contain 1..1000 customer records")
     seen=set()
     for c in raw:
-        if not isinstance(c, dict) or set(c) != {"customer", "preset"} or not isinstance(c["customer"], str) or not ID.fullmatch(c["customer"]) or c["preset"] not in BASE + CUSTOM or c["customer"] in seen:
+        if not isinstance(c, dict) or set(c) != {"customer", "preset"} or not isinstance(c["customer"], str) or not ID.fullmatch(c["customer"]) or c["preset"] not in set(BASE + CUSTOM) | PREMIUM or c["customer"] in seen:
             raise ValueError("invalid or duplicate customer")
         seen.add(c["customer"])
     return sorted(raw, key=lambda x:x["customer"])
@@ -37,9 +40,12 @@ def validate_existing(exe, folder, customer, date, preset):
     expected = raw["puzzle"].get("genre") if preset in BASE else raw["puzzle"].get("name")
     if preset in BASE:
         expected = {"number_placement":"number", "picture_grid":"picture"}.get(expected)
+    if preset in PREMIUM:
+        kind=premium_commands(preset,0,1,"unused")[1]
+        expected="premium-"+(raw["puzzle"]["name"].removesuffix("-premium") if kind=="physical" else kind)
     if manifest["customer"] != customer or manifest["date"] != date or expected != preset or manifest["keys"] != [raw["canonical"]]:
         raise ValueError("existing delivery conflicts with schedule")
-    require(run(exe,"check-published" if preset in BASE else "verify-custom",folder/"puzzle.json"))
+    require(run(exe,"verify-"+kind if preset in PREMIUM else ("check-published" if preset in BASE else "verify-custom"),folder/"puzzle.json"))
     for name in ("puzzle.svg","puzzle.pdf"):
         if not (folder/name).is_file() or (folder/name).stat().st_size==0:
             raise ValueError("existing delivery has missing output")
@@ -60,13 +66,17 @@ def schedule(exe,root,config,date):
             seed=int.from_bytes(digest[:8],"big")
             with tempfile.TemporaryDirectory() as tmp:
                 tmp=Path(tmp)
-                if preset in BASE:
+                if preset in PREMIUM:
+                    args,kind=premium_commands(preset,seed,1,tmp/"candidate")
+                    require(run(exe,*args))
+                    source=tmp/"candidate"/"00001.json"
+                elif preset in BASE:
                     require(run(exe,"generate",preset,seed,1,1,tmp/"candidate"))
                     source=tmp/"candidate"/"00001.json"
                 else:
                     source=tmp/"candidate.json"
                     require(run(exe,"generate-variant",preset,seed,source))
-                result=run(exe,"feed" if preset in BASE else "feed-custom",root,customer,date,source)
+                result=run(exe,"feed-premium" if preset in PREMIUM else ("feed" if preset in BASE else "feed-custom"),root,customer,date,source)
                 if result.returncode==0:
                     validate_existing(exe,folder,customer,date,preset)
                     delivered=True

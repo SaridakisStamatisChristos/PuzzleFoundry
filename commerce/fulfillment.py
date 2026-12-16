@@ -24,7 +24,7 @@ PREMIUM = {"premium-sudoku","premium-nonogram","premium-killer"} | {"premium-"+f
 PRESETS |= PREMIUM
 def premium_commands(preset,seed,count,folder):
     if preset=="premium-sudoku": return ("sudoku-premium","medium",seed,count,100000,folder),"sudoku"
-    if preset=="premium-nonogram": return ("nonogram-premium","cat",10,10,"any",seed,count,100000,folder),"nonogram"
+    if preset=="premium-nonogram": return ("nonogram-premium","mixed",15,15,"any",seed,count,100000,folder),"nonogram"
     if preset=="premium-killer": return ("killer-premium","easy",seed,count,100000,folder),"killer"
     if preset in PREMIUM: return ("physical-premium",preset[8:],seed,count,100000,folder),"physical"
     raise Rejected("unknown premium preset")
@@ -259,8 +259,7 @@ def work(ledger,exe):
                 if premium:
                     actual="premium-"+kind
                     if kind=="physical":
-                        spec=obj["spec"]
-                        actual="premium-"+spec["family"]
+                        actual="premium-"+p["name"].removesuffix("-premium")
                 if actual!=preset: raise Rejected("reserved preset mismatch")
                 keys.append(obj["canonical"])
         if len(set(keys))!=count: raise Rejected("duplicate pack")

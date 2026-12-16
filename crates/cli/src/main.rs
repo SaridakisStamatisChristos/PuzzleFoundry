@@ -49,6 +49,7 @@ fn load_killer(path:&Path)->Result<generate::killer::Premium,String>{
 fn run(a:&[String])->Result<(),String>{
     let a:Vec<_>=a.iter().map(String::as_str).collect();
     match a.as_slice(){
+        ["feed-premium",root,customer,date,source]=>{println!("{}",feed::deliver_premium(Path::new(root),customer,date,Path::new(source))?.display());}
         ["qualify",genre,seed,count,workers,dir]=>{
             qualify::run(genre,number(seed)?,usize::try_from(number(count)?).map_err(|_|"count overflow")?,usize::try_from(number(workers)?).map_err(|_|"workers overflow")?,Path::new(dir))?;
         }
