@@ -163,9 +163,40 @@ impl State{
         // Falsified level-zero literals are redundant: root unit propagation
         // supplies their negations during independent RUP replay.
         c.retain(|&l|self.levels[var(l)]!=0);
+        // Minimize propagated literals using their implication DAG. A literal
+        // is removable only when its negation follows by unit propagation
+        // from root assignments and the negations of the retained literals.
+        // This preserves the RUP property (and the current-level UIP).
+        let ordered:Vec<_>=self.trail.iter().rev().map(|&l|-l).filter(|l|c.contains(l)).collect();
+        c.insert(uip);
+        for l in ordered{
+            if l==uip||self.reason[var(l)].is_none(){continue;}
+            c.remove(&l);
+            let mut memo=vec![0u8;self.values.len()];
+            if !self.implied_by_clause(db,l,&c,&mut memo,work)?{c.insert(l);}
+        }
+        c.remove(&uip);
         let back=c.iter().map(|&l|self.levels[var(l)]).max().unwrap_or(0);
         if back>=self.level{return Err("invalid backjump".into());}
         let mut out=vec![uip];out.extend(c);Ok((out,back))
+    }
+    fn implied_by_clause(&self,db:&Cnf,start:i32,keep:&BTreeSet<i32>,memo:&mut[u8],work:&mut u64)->Result<bool,String>{
+        // Iterative traversal avoids stack growth on large auxiliary chains.
+        let mut stack=vec![(start,false)];
+        while let Some((l,expanded))=stack.pop(){
+            let v=var(l);tick(work,1)?;
+            if self.levels[v]==0||keep.contains(&l){memo[v]=1;continue;}
+            if memo[v]==1||memo[v]==2{continue;}
+            let Some(reason)=self.reason[v]else{memo[v]=2;continue;};
+            let rc=&db.clauses[reason];tick(work,rc.len())?;
+            if expanded{
+                memo[v]=if rc.iter().all(|&q|q==-l||memo[var(q)]==1){1}else{2};
+            }else{
+                stack.push((l,true));
+                for &q in rc{if q!=-l&&memo[var(q)]==0{stack.push((q,false));}}
+            }
+        }
+        Ok(memo[var(start)]==1)
     }
     fn backtrack(&mut self,level:usize){
         while let Some(&l)=self.trail.last(){

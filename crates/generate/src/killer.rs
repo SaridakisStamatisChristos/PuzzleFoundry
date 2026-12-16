@@ -161,7 +161,7 @@ fn candidate(seed:u64,target:Tier)->Result<Option<Premium>,String>{
     if exact.count!=1||exact.first.as_ref()!=Some(&solution){return Err("independent count mismatch".into());}
     let hints:Vec<_>=t.steps.iter().flat_map(|s|s.removed.iter().map(|&(i,v)|-((i*9+v as usize)as i32))).collect();
     let proof=match solver::sat::guided::finite_guided(&puzzle.model,&puzzle.givens,solution,&hints){
-        Ok(p)=>p,Err(e) if e.contains("budget")=>return Ok(None),Err(e)=>return Err(e)
+        Ok(p)=>p,Err(e) if e.contains("budget")||e.contains("exceeds proof bound")=>return Ok(None),Err(e)=>return Err(e)
     };
     puzzle.verify(&proof)?;
     Ok(Some(Premium{schema:"puzzlefoundry-killer-v1".into(),seed,canonical:canonical(&cages),puzzle,cages,proof,trace:t,quality:q}))
