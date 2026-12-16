@@ -26,7 +26,7 @@ pub fn deliver(root:&Path,customer:&str,date:&str,entry:&Entry)->Result<PathBuf,
     // Recompute grade rather than trusting supplied trace.
     let fresh_grade=grade::grade(&entry.puzzle)?;
     if !fresh_grade.solved||fresh_grade.trace.is_empty(){return Err("puzzle not logic-solvable".into());}
-    let proof=entry.puzzle.prove_witness(cert.solution.clone())?;
+    let proof=grade::prove(&entry.puzzle,cert.solution.clone(),&fresh_grade)?;
     entry.puzzle.verify_proof(&proof)?;
     let verified=Entry{seed:entry.seed,puzzle:entry.puzzle.clone(),certificate:cert,grade:fresh_grade,canonical:key.clone()};
     for path in fs::read_dir(root).map_err(err)?{

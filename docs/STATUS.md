@@ -66,3 +66,7 @@
 
 ## Corpus qualification workflow (execution pending)
 - Ten deterministic non-overlapping seed shards: 5,000 number puzzles + 5,000 picture puzzles. Each accepted puzzle is independently recounted, graded, proof-produced and RUP-checked; evidence rows and completion summary are archived. Global aggregate rejects missing shards, incorrect counts, invalid seed intervals and repeated canonical keys. This verifies initial two genres only; no throughput claim or 10,000-puzzle result until the workflow finishes. Evidence rows summarize verification, not full proof payloads; reproduce from seeds to replay.
+
+## Corpus proof repair (qualification pending)
+- Run 49797059349: all five picture shards succeeded; all five number shards failed at CDCL proof budget exhaustion; aggregate skipped. No accepted corpus claim.
+- Root-level literals removed from learned clauses, with independent RUP verification and explicit width/count diagnostics. Sudoku publication now uses existing human deduction traces only as untrusted proof hints: derive each via RUP or a lifted checked CDCL refutation, then independently replay the complete proof against the original blocked CNF. No proof/count/work limits increased; no puzzles dropped or seed changes. Qualification reports exact failing seed and regression tests cover 40 cases from the original shard seed ranges. Full identical 10,000-puzzle workflow retriggered.

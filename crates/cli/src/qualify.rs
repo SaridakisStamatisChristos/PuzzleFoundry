@@ -23,7 +23,7 @@ pub fn run(genre:&str,seed:u64,n:usize,workers:usize,out:&Path)->Result<(),Strin
         if cert.solution!=e.certificate.solution||cert.count!=1||key!=e.canonical||!seen.insert(key.clone()){return Err("qualification certificate or canonical mismatch".into());}
         let grade=grade::grade(&e.puzzle)?;
         if !grade.solved||grade.trace.is_empty()||serde_json::to_value(&grade).map_err(|x|x.to_string())?!=serde_json::to_value(&e.grade).map_err(|x|x.to_string())?{return Err("qualification grading mismatch".into());}
-        let proof=e.puzzle.prove_witness(cert.solution.clone())?;
+        let proof=grade::prove(&e.puzzle,cert.solution.clone(),&grade).map_err(|err|format!("{} seed {}: {err}",genre,e.seed))?;
         e.puzzle.verify_proof(&proof)?;
         let record=Record{genre:genre.into(),seed:e.seed,canonical:key,score:grade.score,difficulty:grade.difficulty,primary_nodes:cert.primary_nodes,independent_nodes:cert.independent_nodes,proof_clauses:proof.rup.clauses.len()};
         serde_json::to_writer(&mut writer,&record).map_err(|x|x.to_string())?;

@@ -93,6 +93,15 @@ mod tests{
         let b=batch("picture",53,4,3).unwrap();
         assert_eq!(a.iter().map(|e|&e.canonical).collect::<Vec<_>>(),b.iter().map(|e|&e.canonical).collect::<Vec<_>>());
     }
+    #[test]fn proof_qualification_regression(){
+        for seed in [1000000,2000000,3000000,4000000,5000000]{
+            for offset in 0..8{
+                let e=number(seed+offset,28).unwrap();
+                let proof=grade::prove(&e.puzzle,e.certificate.solution.clone(),&e.grade).unwrap_or_else(|err|panic!("seed {}: {err}",e.seed));
+                e.puzzle.verify_proof(&proof).unwrap();
+            }
+        }
+    }
     #[test]fn generation(){
         let a=number(42,32).unwrap();assert!(a.grade.solved);assert_eq!(a.certificate.count,1);
         let b=picture(42,5,5).unwrap();assert!(b.grade.solved);assert_eq!(b.certificate.count,1);

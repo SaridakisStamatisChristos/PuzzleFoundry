@@ -2,6 +2,7 @@
 //! A proof is a sequence of reverse-unit-propagation additions ending in the empty clause.
 //! The checker reconstructs the original formula and does not invoke search.
 pub mod cdcl;
+pub mod guided;
 use rules::{Model,Rule};
 use serde::{Serialize,Deserialize};
 use std::collections::BTreeMap;

@@ -34,3 +34,19 @@ pub fn grade(p:&Puzzle)->Result<Grade,String>{
     let difficulty=if !solved{"requires_trial"}else if score<40{"easy"}else if score<80{"medium"}else if score<140{"hard"}else if score<220{"expert"}else{"fiendish"};
     Ok(Grade{solved,score,difficulty:difficulty.into(),trace})
 }
+
+/// Fresh grader deductions are optimization hints, never trusted proof steps.
+pub fn prove(p:&Puzzle,solution:Vec<u8>,g:&Grade)->Result<solver::sat::UniqueProof,String>{
+    match p{
+        Puzzle::NumberPlacement{givens} if g.solved=>{
+            let mut hints=Vec::with_capacity(g.trace.len());
+            for s in &g.trace{
+                if s.cell>=81||!(1..=9).contains(&s.value){return Err("invalid number proof hint".into());}
+                let l=(9*s.cell+s.value as usize)as i32;
+                hints.push(if s.action==Action::Assign{l}else{-l});
+            }
+            solver::sat::guided::finite_guided(&rules::sudoku_model(),givens,solution,&hints)
+        }
+        _=>p.prove_witness(solution),
+    }
+}

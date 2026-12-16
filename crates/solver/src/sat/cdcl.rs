@@ -21,7 +21,8 @@ impl Session {
         self.db.add(c)?;self.base=next;Ok(())
     }
     fn learn(&mut self,c:Clause)->Result<(),String>{
-        if self.learned.len()>=MAX_PROOF||c.len()>MAX_DEPTH{return Err("CDCL proof budget exhausted; no verdict".into());}
+        if self.learned.len()>=MAX_PROOF{return Err("CDCL proof count budget exhausted; no verdict".into());}
+        if c.len()>MAX_DEPTH{return Err(format!("CDCL learned clause width {} exceeds proof bound {}; no verdict",c.len(),MAX_DEPTH));}
         self.db.add(c.clone())?;self.learned.push(c);Ok(())
     }
     pub fn solve(&mut self)->Result<Outcome,String>{
@@ -159,6 +160,9 @@ impl State{
         }
         let uip=*c.iter().find(|&&l|self.levels[var(l)]==self.level).ok_or("missing UIP")?;
         c.remove(&uip);
+        // Falsified level-zero literals are redundant: root unit propagation
+        // supplies their negations during independent RUP replay.
+        c.retain(|&l|self.levels[var(l)]!=0);
         let back=c.iter().map(|&l|self.levels[var(l)]).max().unwrap_or(0);
         if back>=self.level{return Err("invalid backjump".into());}
         let mut out=vec![uip];out.extend(c);Ok((out,back))

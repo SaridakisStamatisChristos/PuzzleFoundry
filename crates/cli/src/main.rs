@@ -49,7 +49,10 @@ fn run(a:&[String])->Result<(),String>{
         }
         ["verify",path]=>println!("{}",json(&load(path)?.certify()?)?),
         ["prove-cdcl",path,out]=>write_new(Path::new(out),&json(&load(path)?.prove_cdcl()?)?)?,
-        ["prove",path,out]=>write_new(Path::new(out),&json(&load(path)?.prove()?)?)?,
+        ["prove",path,out]=>{
+            let p=load(path)?;let cert=p.certify()?;let g=grade::grade(&p)?;
+            write_new(Path::new(out),&json(&grade::prove(&p,cert.solution,&g)?)?)?;
+        }
         ["check-published",path]=>{
             let record:serde_json::Value=serde_json::from_str(&fs::read_to_string(path).map_err(|e|e.to_string())?).map_err(|e|e.to_string())?;
             let proof:solver::sat::UniqueProof=serde_json::from_value(record.get("proof").cloned().ok_or("missing embedded proof")?).map_err(|e|e.to_string())?;
@@ -82,7 +85,7 @@ fn run(a:&[String])->Result<(),String>{
                 let puzzle=load(p.to_str().ok_or("non-UTF8 path")?)?;
                 let cert=puzzle.certify()?;let grade=grade::grade(&puzzle)?;let key=puzzle.canonical()?;
                 if !grade.solved||grade.trace.is_empty()||!seen.insert(key.clone()){return Err("duplicate or trial-only puzzle".into());}
-                let proof=puzzle.prove_witness(cert.solution.clone())?;
+                let proof=grade::prove(&puzzle,cert.solution.clone(),&grade)?;
                 puzzle.verify_proof(&proof)?;
                 verified.push((grade.score,key,puzzle,cert,grade,proof));
             }
