@@ -4,7 +4,7 @@ use crate::{Model,Rule};
 #[derive(Clone,Debug)]
 pub struct Layout{pub width:usize,pub height:usize,pub edges:Vec<[usize;2]>,pub start:Option<usize>,pub end:Option<usize>}
 pub fn layout(name:&str)->Option<Layout>{
-    let (w,h,start,end)=match name{
+    let (w,h,start,end):(usize,usize,Option<usize>,Option<usize>)=match name{
         "loop-3"=>(3,3,None,None),
         "knight-path"=>(4,3,Some(0),Some(11)),
         "king-path"=>(3,3,Some(0),Some(8)),

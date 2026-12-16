@@ -79,3 +79,6 @@
 
 ## Edge-selection graph presets (CI pending)
 - Single 8-edge loop on a 3x3 lattice, fixed-endpoint Hamiltonian knight path on a 4x3 board and king path on a 3x3 board. Edge variables, exact degree and induced line-graph connectivity, seeded path sampling, clue removal and independent checked SAT proof. Explicit edge-to-vertex mapping in published rule sheets; generic browser editor and PDF/SVG grid, not a conventional graphical edge editor yet. Three new initial puzzle types (13 total); no commercial-size graph corpus qualification yet.
+
+## Graph compilation repair
+- Run 49799209507 failed before tests on all platforms with Rust E0689 (ambiguous numeric type in graph layout abs_diff). Explicit usize dimensions/endpoints fix the reported error. Existing graph tests and proof gates retained.
