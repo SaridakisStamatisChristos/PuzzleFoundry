@@ -23,8 +23,8 @@ jobs:
           mkdir evidence
           target/release/puzzlefoundry sudoku-premium ${{ matrix.tier }} 7000000 20 4096 puzzles > evidence/report.json
           for p in puzzles/*.json; do target/release/puzzlefoundry verify-sudoku "$p"; done
-          target/release/puzzlefoundry pack puzzles evidence/puzzles.zip
-          target/release/puzzlefoundry book puzzles "Sudoku - ${{ matrix.tier }}" 6x9 evidence/book.pdf
+          target/release/puzzlefoundry pack-sudoku puzzles evidence/puzzles.zip
+          target/release/puzzlefoundry book-sudoku puzzles "Sudoku - ${{ matrix.tier }}" 6x9 evidence/book.pdf
           cp puzzles/*.json evidence/
           python3 scripts/qualify_sudoku.py ${{ matrix.tier }} evidence 20
       - uses: actions/upload-artifact@v4

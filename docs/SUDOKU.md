@@ -4,7 +4,9 @@ The original seeded generator retains its original clue-removal acceptance and l
 cargo build --release -p puzzlefoundry
 target/release/puzzlefoundry sudoku-premium hard 7000000 20 4096 hard-puzzles
 target/release/puzzlefoundry verify-sudoku hard-puzzles/00001.json
-target/release/puzzlefoundry pack hard-puzzles hard.zip
-target/release/puzzlefoundry book hard-puzzles "Hard Sudoku" 6x9 hard.pdf
+target/release/puzzlefoundry pack-sudoku hard-puzzles hard.zip
+target/release/puzzlefoundry book-sudoku hard-puzzles "Hard Sudoku" 6x9 hard.pdf
 ```
 All accepted premium records contain independent MRV/Algorithm X uniqueness evidence, checked RUP proof, complete deduction trace, exact standard canonical key, rotational clue symmetry, nonempty row/column/box clue coverage, redundancy counts (single clues and rotational pairs), technique histogram and longest chain. Redundancy is reported rather than claiming absolute clue minimality. The bounded sampler returns an explicit failure if the requested tier/count cannot be reached; no fallback to another tier. The premium qualification workflow targets 20 puzzles per tier and checks cross-tier canonical uniqueness and publication output. No human calibration or competitive comparison claim.
+
+Every higher-tier entry additionally must stall under a separate lower-tier deduction pass (sets before fish). This is a deterministic algorithmic test, not a proof of all possible human strategies. The premium pack preserves the full quality record and checked proof and includes a human-readable step-by-step Markdown solution guide. `sudoku-guide FILE NEW_MD` exports the guide on its own. Premium books contain Sudoku-specific instructions, numbered grids, exact technique-tier labels and solution pages; ordinary pack/book commands retain their existing formats. PDF uses the standard Helvetica font and is not print-vendor certified.

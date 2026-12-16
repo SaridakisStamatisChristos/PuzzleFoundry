@@ -81,3 +81,12 @@ pub fn verify_sudoku_trace(givens:&[u8],g:&Grade,solution:&[u8])->Result<(),Stri
 
 /// Legacy clue-removal acceptance, preserving v0.1 seeded generation.
 pub fn legacy_sudoku_solved(givens:&[u8])->Result<bool,String>{number::deduct_legacy(givens,&mut vec![])}
+
+impl SudokuTier{
+    pub fn previous(self)->Option<Self>{
+        match self{Self::Beginner=>None,Self::Easy=>Some(Self::Beginner),Self::Medium=>Some(Self::Easy),Self::Hard=>Some(Self::Medium),Self::Expert=>Some(Self::Hard)}
+    }
+}
+/// An independent deterministic technique-limited pass, with simpler sets
+/// before fish. This tests lower-tier solvability, not all conceivable paths.
+pub fn sudoku_solved_with_tier(givens:&[u8],tier:SudokuTier)->Result<bool,String>{number::limited(givens,tier)}

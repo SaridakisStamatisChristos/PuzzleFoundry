@@ -13,11 +13,16 @@ def check(tier,root,count):
         raw=json.loads(path.read_text());q=raw["quality"];g=raw["puzzle"]["givens"];trace=raw["grade"]["trace"]
         assert q["tier"]==tier and max(RANK[s["technique"]] for s in trace)==TIERS.index(tier)
         assert len(g)==81 and q["clues"]==sum(v!=0 for v in g)
-        assert q["rotational_symmetry"] and all(bool(g[i])==bool(g[80-i]) for i in range(81))
+        assert q["lower_tier_stalls"] and q["rotational_symmetry"] and all(bool(g[i])==bool(g[80-i]) for i in range(81))
         assert all(min(q[k])>=1 for k in ("row_counts","column_counts","box_counts"))
         assert raw["certificate"]["count"]==1 and raw["proof"]["rup"]["clauses"][-1]==[]
         assert raw["canonical"] not in keys;keys.add(raw["canonical"])
-    with zipfile.ZipFile(root/"puzzles.zip") as z: assert len(z.namelist())==5*count and z.testzip() is None
+    with zipfile.ZipFile(root/"puzzles.zip") as z:
+        assert len(z.namelist())==6*count and z.testzip() is None
+        for record in records:
+            assert json.loads(z.read(record.name))==json.loads(record.read_text())
+            assert "## Deduction guide" in z.read(record.stem+"-guide.md").decode()
+            assert ("Difficulty: "+tier).encode() in z.read(record.stem+".pdf")
     assert (root/"book.pdf").read_bytes().startswith(b"%PDF-1.4")
     print(tier,json.dumps(report),flush=True)
     return keys

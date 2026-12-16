@@ -45,10 +45,14 @@ impl State{
         trace.push(Step{technique:t.into(),cell:i,value:v,candidates:total,action:Action::Eliminate,supporting_cells:support.to_vec(),chain:vec![]});
         Ok(true)
     }
-    fn singles(&mut self,trace:&mut Vec<Step>)->Result<bool,String>{
+    fn naked_single(&mut self,trace:&mut Vec<Step>)->Result<bool,String>{
         if let Some(i)=(0..81).find(|&i|self.values[i]==0&&self.domains[i].count_ones()==1){
             self.place(i,value(self.domains[i]),"naked-single",vec![],trace)?;return Ok(true);
         }
+        Ok(false)
+    }
+    fn singles(&mut self,trace:&mut Vec<Step>)->Result<bool,String>{
+        if self.naked_single(trace)?{return Ok(true);}
         for g in self.groups.clone(){for v in 1..=9{
             if g.iter().any(|&i|self.values[i]==v){continue;}
             let places:Vec<_>=g.iter().copied().filter(|&i|self.values[i]==0&&self.domains[i]&bit(v)!=0).collect();
@@ -186,4 +190,18 @@ pub fn replay(givens:&[u8],g:&super::Grade,solution:&[u8])->Result<(),String>{
     let mut fresh=vec![];
     if !deduct(givens,&mut fresh)?||fresh!=g.trace{return Err("deduction trace mismatch".into());}
     Ok(())
+}
+
+pub fn limited(givens:&[u8],tier:super::SudokuTier)->Result<bool,String>{
+    use super::SudokuTier::*;
+    let mut s=State::new(givens)?;let mut trace=vec![];
+    loop{
+        if !s.values.contains(&0){return Ok(rules::sudoku_model().accepts(&s.values));}
+        if s.naked_single(&mut trace)?{continue;}
+        if tier>=Easy&&s.singles(&mut trace)?{continue;}
+        if tier>=Medium&&(s.locked(&mut trace)?||s.subsets(2,&mut trace)?||s.hidden(2,&mut trace)?||s.subsets(3,&mut trace)?||s.hidden(3,&mut trace)?||s.subsets(4,&mut trace)?||s.hidden(4,&mut trace)?){continue;}
+        if tier>=Hard&&(s.xwing(&mut trace)?||s.wing(false,&mut trace)?||s.fish(3,&mut trace)?||s.wing(true,&mut trace)?||s.fish(4,&mut trace)?){continue;}
+        if tier>=Expert&&s.alternating(&mut trace)?{continue;}
+        return Ok(false);
+    }
 }

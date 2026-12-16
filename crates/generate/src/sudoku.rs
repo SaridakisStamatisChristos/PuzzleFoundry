@@ -12,6 +12,7 @@ pub struct Quality{
     pub row_counts:[usize;9],pub column_counts:[usize;9],pub box_counts:[usize;9],
     pub redundant_single_clues:usize,pub redundant_rotational_orbits:usize,
     pub technique_counts:BTreeMap<String,usize>,pub longest_chain:usize,
+    pub lower_tier_stalls:bool,
 }
 #[derive(Clone,Debug,Serialize,Deserialize)]
 pub struct Premium{
@@ -55,7 +56,8 @@ pub fn quality(givens:&[u8],g:&Grade)->Result<Quality,String>{
     let mut technique_counts=BTreeMap::new();
     for s in &g.trace{*technique_counts.entry(s.technique.clone()).or_insert(0)+=1;}
     let longest_chain=g.trace.iter().map(|s|s.chain.len().saturating_sub(1)).max().unwrap_or(0);
-    Ok(Quality{schema:"puzzlefoundry-sudoku-quality-v1".into(),tier,clues,rotational_symmetry,row_counts,column_counts,box_counts,redundant_single_clues,redundant_rotational_orbits,technique_counts,longest_chain})
+    let lower_tier_stalls=match tier.previous(){Some(t)=>!grade::sudoku_solved_with_tier(givens,t)?,None=>true};
+    Ok(Quality{schema:"puzzlefoundry-sudoku-quality-v1".into(),tier,clues,rotational_symmetry,row_counts,column_counts,box_counts,redundant_single_clues,redundant_rotational_orbits,technique_counts,longest_chain,lower_tier_stalls})
 }
 fn candidate(seed:u64,tier:SudokuTier)->Result<Option<(Puzzle,Grade)>,String>{
     let mut rng=Rng::new(seed);let mut givens=vec![0;81];
@@ -75,7 +77,7 @@ fn candidate(seed:u64,tier:SudokuTier)->Result<Option<(Puzzle,Grade)>,String>{
         if let Some(t)=grade::sudoku_tier(&g){
             if t<=tier{
                 clues-=removed;
-                if t==tier&&clues<=max{accepted=Some((p,g));}
+                if t==tier&&clues<=max&&match tier.previous(){Some(low)=>!grade::sudoku_solved_with_tier(&givens,low)?,None=>true}{accepted=Some((p,g));}
                 continue;
             }
         }
@@ -88,7 +90,7 @@ fn certify(seed:u64,puzzle:Puzzle,g:Grade,tier:SudokuTier)->Result<Premium,Strin
     let Puzzle::NumberPlacement{givens}=&puzzle else{return Err("not Sudoku".into());};
     grade::verify_sudoku_trace(givens,&g,&cert.solution)?;
     let q=quality(givens,&g)?;
-    if q.tier!=tier||!q.rotational_symmetry||!balanced(givens){return Err("quality gate mismatch".into());}
+    if q.tier!=tier||!q.lower_tier_stalls||!q.rotational_symmetry||!balanced(givens){return Err("quality gate mismatch".into());}
     let proof=grade::prove(&puzzle,cert.solution.clone(),&g)?;
     puzzle.verify_proof(&proof)?;
     let canonical=puzzle.canonical()?;
@@ -104,7 +106,7 @@ pub fn verify(p:&Premium)->Result<(),String>{
     grade::verify_sudoku_trace(givens,&fresh,&cert.solution)?;
     let q=quality(givens,&fresh)?;
     let(min,max)=bounds(q.tier);
-    if q!=p.quality||!q.rotational_symmetry||!balanced(givens)||!(min..=max).contains(&q.clues)||p.entry.puzzle.canonical()?!=p.entry.canonical{return Err("premium quality mismatch".into());}
+    if q!=p.quality||!q.lower_tier_stalls||!q.rotational_symmetry||!balanced(givens)||!(min..=max).contains(&q.clues)||p.entry.puzzle.canonical()?!=p.entry.canonical{return Err("premium quality mismatch".into());}
     Ok(())
 }
 #[derive(Debug,Serialize)]
@@ -145,4 +147,42 @@ mod tests{
         p[0].entry.grade.trace[0].technique="alternating-chain".into();
         assert!(verify(&p[0]).is_err());
     }
+}
+
+pub fn guide(p:&Premium)->Result<String,String>{
+    use std::fmt::Write as _;
+    verify(p)?;
+    let mut out=String::new();
+    let coord=|i:usize|format!("R{}C{}",i/9+1,i%9+1);
+    let literal=|n:i32|{
+        let v=n.unsigned_abs()as usize-1;
+        format!("{} {} {}",coord(v/9),if n>0{"="}else{"!="},v%9+1)
+    };
+    let _=writeln!(out,"# Sudoku - {}\n\n{} clues. Rotational symmetry. Unique solution.\n\n## Deduction guide\n\nR = row, C = column. Follow in order, updating pencil marks.",p.quality.tier.name(),p.quality.clues);
+    for(i,s)in p.entry.grade.trace.iter().enumerate(){
+        let reason=match s.technique.as_str(){
+            "naked-single"=>"Only one candidate remains in this cell.",
+            "hidden-single"=>"This digit has only one available position in a row, column or box.",
+            "locked-candidate"=>"All positions for the digit in one unit lie in its intersection with another.",
+            "naked-pair"|"naked-triple"|"naked-quad"=>"The selected cells exhaust an equally sized set of digits in their shared unit.",
+            "hidden-pair"|"hidden-triple"|"hidden-quad"=>"The selected digits can occur only in this equally sized set of cells in their shared unit.",
+            "x-wing"|"swordfish"|"jellyfish"=>"The digit's positions in the base lines exhaust the same number of cover lines.",
+            "xy-wing"=>"Either candidate of the pivot forces the shared third digit in one wing.",
+            "xyz-wing"=>"Either a wing or the pivot must contain the common digit.",
+            "alternating-chain"=>"Following the signed candidate implications proves the starting assertion impossible.",
+            _=>return Err("unknown deduction technique".into()),
+        };
+        let _=writeln!(out,"\n{}. **{}**: {} {} {}. {}",i+1,s.technique,coord(s.cell),if s.action==grade::Action::Assign{"="}else{"!="},s.value,reason);
+        if !s.supporting_cells.is_empty(){
+            let _=writeln!(out,"   Supporting cells: {}.",s.supporting_cells.iter().map(|&i|coord(i)).collect::<Vec<_>>().join(", "));
+        }
+        if !s.chain.is_empty(){
+            let _=writeln!(out,"   Implication path: {}.",s.chain.iter().map(|&n|literal(n)).collect::<Vec<_>>().join(" -> "));
+        }
+    }
+    out.push_str("\n## Completed grid\n\n");
+    for row in p.proof.solution.chunks(9){
+        let _=writeln!(out,"    {}",row.iter().map(u8::to_string).collect::<Vec<_>>().join(" "));
+    }
+    Ok(out)
 }
